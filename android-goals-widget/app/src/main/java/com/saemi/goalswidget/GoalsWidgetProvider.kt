@@ -1,6 +1,5 @@
 package com.saemi.goalswidget
 
-import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
@@ -13,18 +12,6 @@ import android.widget.RemoteViews
 
 class GoalsWidgetProvider : AppWidgetProvider() {
 
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_REFRESH) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val ids = mgr.getAppWidgetIds(
-                ComponentName(context, GoalsWidgetProvider::class.java),
-            )
-            refreshData(context, mgr, ids)
-            return
-        }
-        super.onReceive(context, intent)
-    }
-
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -34,11 +21,20 @@ class GoalsWidgetProvider : AppWidgetProvider() {
             bindWidget(context, appWidgetManager, id)
         }
         refreshData(context, appWidgetManager, appWidgetIds)
+        AutoRefreshScheduler.schedule(context)
+    }
+
+    override fun onEnabled(context: Context) {
+        super.onEnabled(context)
+        AutoRefreshScheduler.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        AutoRefreshScheduler.cancel(context)
     }
 
     companion object {
-        const val ACTION_REFRESH = "com.saemi.goalswidget.ACTION_REFRESH"
-
         fun bindWidget(context: Context, mgr: AppWidgetManager, appWidgetId: Int) {
             val rv = RemoteViews(context.packageName, R.layout.widget_goals)
 
@@ -68,14 +64,6 @@ class GoalsWidgetProvider : AppWidgetProvider() {
                 rv.setTextViewText(R.id.empty_view, emptyText)
             }
 
-            val refreshPi = PendingIntent.getBroadcast(
-                context,
-                appWidgetId,
-                Intent(context, GoalsWidgetProvider::class.java).setAction(ACTION_REFRESH),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-            rv.setOnClickPendingIntent(R.id.btn_refresh, refreshPi)
-
             mgr.updateAppWidget(appWidgetId, rv)
         }
 
@@ -85,6 +73,13 @@ class GoalsWidgetProvider : AppWidgetProvider() {
             appWidgetIds: IntArray,
         ) {
             Thread {
+                // Opportunistically sync phone usage before fetching widget data.
+                // (Requires Usage Access; no-op if not granted.)
+                try {
+                    PhoneSync.syncToday(context)
+                } catch (_: Exception) {
+                }
+
                 val url = WidgetPrefs.getBaseUrl(context)
                 val token = WidgetPrefs.getToken(context)
                 if (url.isEmpty() || token.isEmpty()) {
