@@ -6,7 +6,7 @@ import {
   normalizeStoredGoals,
 } from '@/lib/goalConfig'
 import type { TimeSession } from '@/types/task'
-import { getLocalDateString } from '@/lib/dateUtils'
+import { getServerCalendarDateString } from '@/lib/dateUtils'
 
 function formatProgressLabel(done: number, target: number) {
   const h = Math.floor(done / 60)
@@ -58,8 +58,7 @@ function toTimeSession(row: {
  * Auth: Authorization: Bearer <WIDGET_API_TOKEN>
  * Server env: WIDGET_API_TOKEN, WIDGET_USER_ID (same as Prisma userId / sign-in email)
  *
- * Query: ?date=YYYY-MM-DD (optional, defaults to UTC calendar day — prefer passing
- * the device's local date so progress matches the phone)
+ * Query: ?date=YYYY-MM-DD (optional; if omitted, uses CALENDAR_TIMEZONE on server, default Asia/Tokyo)
  */
 export async function GET(request: NextRequest) {
   const expected = process.env.WIDGET_API_TOKEN?.trim()
@@ -81,7 +80,7 @@ export async function GET(request: NextRequest) {
   const date =
     rawDate && DATE_RE.test(rawDate)
       ? rawDate
-      : getLocalDateString(new Date())
+      : getServerCalendarDateString(new Date())
 
   try {
     const [goalRow, sessionRows] = await Promise.all([
