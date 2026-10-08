@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createHash, timingSafeEqual } from 'crypto'
-import {
-  unproductiveBudgetLimitMinutes,
-  unproductiveBudgetProgressParts,
-  unproductiveMinutesToday,
-} from '@/lib/goalConfig'
 import { getServerCalendarDateString } from '@/lib/dateUtils'
+import { buildLimitStatus } from '@/lib/unproductiveLimit'
 import { loadWidgetDayBundleCached } from '@/lib/widgetDayDataCache'
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
@@ -45,25 +41,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const fresh = request.nextUrl.searchParams.get('fresh') === '1'
-    const { goals, sessions } = await loadWidgetDayBundleCached(userId, date, {
-      bypassCache: fresh,
-    })
-    const minutes = unproductiveMinutesToday(sessions)
-    const limitMinutes = unproductiveBudgetLimitMinutes(goals, sessions)
-    const isOverLimit =
-      limitMinutes > 0 ? minutes >= limitMinutes : minutes > 0
-    const budgetProgress = unproductiveBudgetProgressParts(goals, sessions)
-
-    return NextResponse.json({
+    const { goals, sessions, extraMinutes } = await loadWidgetDayBundleCached(
+      userId,
       date,
-      unproductiveMinutes: minutes,
-      limitMinutes,
-      isOverLimit,
-      remainingMinutes: Math.max(0, limitMinutes - minutes),
-      budgetFraction: Math.round(budgetProgress.fraction * 10_000) / 10_000,
-      budgetCreditedMinutes: budgetProgress.creditedMinutes,
-      budgetTotalTargetMinutes: budgetProgress.totalTargetMinutes,
-    })
+      { bypassCache: fresh },
+    )
+    return NextResponse.json(buildLimitStatus(date, goals, sessions, extraMinutes))
   } catch (e) {
     console.error('GET /api/widget/limits-status', e)
     return NextResponse.json(
