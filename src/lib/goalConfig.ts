@@ -296,6 +296,7 @@ export const UNPRODUCTIVE_BUDGET_MAX_MIN = UNPRODUCTIVE_BUDGET_UNLOCKS.reduce(
 /** One-off total limits for specific calendar days (replace the schedule entirely). */
 const UNPRODUCTIVE_BUDGET_DAY_OVERRIDES: Readonly<Record<string, number>> = {
   '2026-09-30': 178,
+  '2026-11-26': 240,
 }
 
 /**
