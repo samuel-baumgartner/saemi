@@ -14,6 +14,8 @@ object LimitStatusCache {
     @Volatile private var lastKnownOverLimit: Boolean = false
     @Volatile private var lastKnownDate: String = ""
     @Volatile private var lastKnownExtraMinutes: Int = 0
+    /** True only after a blocker fetch or an extra-time claim, not after a failed refresh. */
+    @Volatile private var lastFetchOk: Boolean = false
 
     private const val PREFETCH_MIN_INTERVAL_MS = 120_000L
     private const val BLOCKER_CACHE_MS = 30_000L
@@ -40,9 +42,12 @@ object LimitStatusCache {
             lastKnownExtraMinutes = 0
             lastKnownDate = ""
             lastFetchedAtMs = 0L
+            lastFetchOk = false
         }
         val cacheFresh = lastKnownDate == today && now - lastFetchedAtMs < BLOCKER_CACHE_MS
-        if (cacheFresh && lastKnownOverLimit) return true
+        // A fresh server answer already includes phone, laptop, and extra minutes.
+        // The on-device total must not put the block back up after that answer.
+        if (cacheFresh && lastFetchOk) return lastKnownOverLimit
         if (!cacheFresh) {
             try {
                 PhoneSync.syncTodayIfDue(app, BLOCKER_SYNC_INTERVAL_MS)
@@ -55,18 +60,27 @@ object LimitStatusCache {
             )
             if (result.isSuccess) {
                 applyFetchResult(result)
-            } else {
-                // Keep the last good answer. A failed refresh used to clear "over limit"
-                // and leave YouTube open while the server was unreachable.
-                lastFetchedAtMs = now
+                lastFetchOk = true
+                return lastKnownDate == today && lastKnownOverLimit
             }
+            // Keep the last good answer. A failed refresh used to clear "over limit"
+            // and leave YouTube open while the server was unreachable.
+            lastFetchedAtMs = now
+            lastFetchOk = false
         }
-        val localOver = PhoneUsageTracker.unproductiveMinutesToday(app) >= thresholdMinutes(now)
-        if (localOver) {
+        val localMinutes = PhoneUsageTracker.unproductiveMinutesToday(app)
+        val allowance = thresholdMinutes(now)
+        val over = shouldBlockForLimit(
+            serverAnswerFresh = false,
+            serverOverLimit = lastKnownDate == today && lastKnownOverLimit,
+            localMinutes = localMinutes,
+            allowanceMinutes = allowance,
+        )
+        if (localMinutes >= allowance) {
             lastKnownOverLimit = true
             lastKnownDate = today
         }
-        return (lastKnownDate == today && lastKnownOverLimit) || localOver
+        return over
     }
 
     /** Called from widget refresh so limit state stays aligned with the server without opening YouTube. */
@@ -92,6 +106,7 @@ object LimitStatusCache {
     /** Adopts the status returned after claiming extra time, so the blocker lets you through at once. */
     fun applyClaimedStatus(status: LimitStatus) {
         applyFetchResult(Result.success(status))
+        lastFetchOk = true
     }
 
     /**
@@ -117,4 +132,18 @@ object LimitStatusCache {
         lastKnownExtraMinutes = s.extraMinutes.coerceAtLeast(0)
         lastFetchedAtMs = System.currentTimeMillis()
     }
+}
+
+/**
+ * Fresh server status wins, including a hold that just added 15 minutes.
+ * The phone total is only the fallback while that status cannot be refreshed.
+ */
+fun shouldBlockForLimit(
+    serverAnswerFresh: Boolean,
+    serverOverLimit: Boolean,
+    localMinutes: Int,
+    allowanceMinutes: Int,
+): Boolean {
+    if (serverAnswerFresh) return serverOverLimit
+    return serverOverLimit || localMinutes >= allowanceMinutes
 }

@@ -4,7 +4,7 @@
 - **Name:** Samuel Baumgartner
 - **Current Position:** Third-year Bachelor's student in Electrical Engineering
 - **Institution:** ETH Zürich (ETH)
-- **Academic Performance:** Current average of 5.7 (top 5% of cohort)
+- **Academic Performance:** Current average of 5.7
 - **Location:** Switzerland
 
 ## Education
@@ -123,7 +123,7 @@
 - Fitness/Gym
 
 ## Key Strengths
-- Strong academic performance (top 5% at ETH)
+- Strong academic performance
 - Practical experience in hackathons with multiple winning placements
 - Full-stack development capabilities (frontend, backend, desktop applications)
 - Strong foundation in control theory and robotics

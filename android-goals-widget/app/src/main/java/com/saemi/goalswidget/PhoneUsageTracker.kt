@@ -165,15 +165,24 @@ object PhoneUsageTracker {
         return usm.queryEvents(start, end)
     }
 
-    /** Phone-only YouTube + Instagram minutes today (offline fallback for the blocker). */
+    /**
+     * Phone-only YouTube + Instagram minutes today, for the offline fallback.
+     * Each visit is floored to whole minutes and then summed, matching the server.
+     * Summing the raw milliseconds first used to read about ten minutes higher and
+     * put the block back up after the server had already allowed the extra time.
+     */
     fun unproductiveMinutesToday(context: Context): Int {
+        val built = buildTodaySessions(context) ?: return TargetUseLog.minutesToday(context)
+        return flooredUnproductiveMinutes(built + TargetUseLog.extraSessions(context, built))
+    }
+
+    /** Whole minutes per visit, then summed. Matches `sessionDurationMinutes` on the server. */
+    fun flooredUnproductiveMinutes(sessions: List<PhoneSession>): Int {
         val label = PhoneCategory.Unproductive.activityLabel
-        val fromUsage = buildTodaySessions(context)
-            ?.filter { it.activity == label }
-            ?.sumOf { it.endMs - it.startMs }
-            ?.let { (it / 60_000L).toInt() }
-            ?: 0
-        return maxOf(fromUsage, TargetUseLog.minutesToday(context))
+        return sessions.sumOf { s ->
+            if (s.activity != label || s.endMs <= s.startMs) 0
+            else ((s.endMs - s.startMs) / 60_000L).toInt()
+        }
     }
 
     fun toJsonPayload(date: String, sessions: List<PhoneSession>): JSONObject {
