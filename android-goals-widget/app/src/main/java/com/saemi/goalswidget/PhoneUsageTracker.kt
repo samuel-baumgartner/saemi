@@ -24,7 +24,6 @@ data class PhoneSession(
 object PhoneUsageTracker {
     // UsageEvents.Event constants added after minSdk 26 (values are fixed in the platform).
     private const val EVENT_SCREEN_NON_INTERACTIVE = 16
-    private const val EVENT_ACTIVITY_STOPPED = 23
     private const val EVENT_DEVICE_SHUTDOWN = 26
 
     private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
@@ -59,12 +58,13 @@ object PhoneUsageTracker {
         var curStart: Long? = null
         var sawTransition = false
         /**
-         * Activities of [curPkg] that are resumed right now. Inside one app the next screen
-         * resumes before the previous one pauses (Instagram feed -> reel, YouTube home ->
-         * player); ending the session on that pause dropped the rest of the stretch, so
-         * long YouTube / Instagram use was counted as a few seconds.
+         * Number of [curPkg]'s screens that are resumed right now. Inside one app the next
+         * screen resumes before the previous one pauses (Instagram feed -> reel, a second
+         * YouTube MainActivity); ending the session on that pause dropped the rest of the
+         * stretch, so long YouTube / Instagram use was counted as a few seconds. A count, not
+         * class names, because both screens can be the same class.
          */
-        val resumed = HashSet<String>()
+        var resumed = 0
 
         val raw = ArrayList<PhoneSession>(256)
 
@@ -114,37 +114,34 @@ object PhoneUsageTracker {
                 if (curPkg != null && curStart != null) closeAt(e.timeStamp)
                 curPkg = null
                 curStart = null
-                resumed.clear()
+                resumed = 0
                 continue
             }
             val background = e.eventType == UsageEvents.Event.MOVE_TO_BACKGROUND ||
-                e.eventType == EVENT_ACTIVITY_STOPPED ||
                 e.eventType == UsageEvents.Event.ACTIVITY_PAUSED
-            val cls = e.className ?: ""
             when {
                 foreground -> {
                     sawTransition = true
                     if (curPkg == pkg) {
-                        resumed.add(cls)
+                        resumed++
                         continue
                     }
                     if (curPkg != null && curStart != null) closeAt(e.timeStamp)
                     curPkg = pkg
                     curStart = e.timeStamp
-                    resumed.clear()
-                    resumed.add(cls)
+                    resumed = 1
                 }
                 background -> {
                     // An app already open at midnight only shows up with its pause.
                     if (!sawTransition && curPkg == null) {
                         curPkg = pkg
                         curStart = start
-                        resumed.clear()
+                        resumed = 1
                     }
                     sawTransition = true
                     if (curPkg == pkg && curStart != null) {
-                        resumed.remove(cls)
-                        if (resumed.isEmpty()) {
+                        resumed = (resumed - 1).coerceAtLeast(0)
+                        if (resumed == 0) {
                             closeAt(e.timeStamp)
                             curPkg = null
                             curStart = null
@@ -192,7 +189,6 @@ object PhoneUsageTracker {
                     .setEventTypes(
                         UsageEvents.Event.ACTIVITY_RESUMED,
                         UsageEvents.Event.ACTIVITY_PAUSED,
-                        EVENT_ACTIVITY_STOPPED,
                         EVENT_SCREEN_NON_INTERACTIVE,
                         EVENT_DEVICE_SHUTDOWN,
                     )

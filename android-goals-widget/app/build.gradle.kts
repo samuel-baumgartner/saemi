@@ -9,8 +9,8 @@ android {
         applicationId = "com.saemi.goalswidget"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.3"
+        versionCode = 6
+        versionName = "2.4"
     }
     signingConfigs {
         // Same key on every machine/CI run so updates install over the previous APK.
