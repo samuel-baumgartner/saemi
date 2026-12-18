@@ -26,5 +26,8 @@ export async function grantUnproductiveExtra(
   invalidateWidgetDayCacheForUser(userId)
 
   const extraMinutes = before.extraMinutes + UNPRODUCTIVE_EXTRA_GRANT_MIN
-  return buildLimitStatus(date, before.goals, before.sessions, extraMinutes)
+  return buildLimitStatus(date, before.goals, before.sessions, {
+    extraMinutes,
+    dayLimitMinutes: before.dayLimitMinutes,
+  })
 }

@@ -3,16 +3,24 @@ import { excludePhoneDeletionTombstones } from '@/lib/phoneSessionDeletion'
 import { normalizeStoredGoals } from '@/lib/goalConfig'
 import type { DailyGoalDef } from '@/lib/goalConfig'
 import type { TimeSession } from '@/types/task'
-import { unproductiveExtraMinutes } from '@/lib/unproductiveLimit'
+import { loadUnproductiveAllowance } from '@/lib/unproductiveLimit'
 
 const TTL_MS = 120_000
 const MAX_ENTRIES = 96
+
+export type WidgetDayBundle = {
+  goals: DailyGoalDef[]
+  sessions: TimeSession[]
+  extraMinutes: number
+  dayLimitMinutes: number | null | undefined
+}
 
 type CacheEntry = {
   at: number
   goals: DailyGoalDef[]
   sessions: TimeSession[]
   extraMinutes: number
+  dayLimitMinutes: number | null | undefined
 }
 
 const cache = new Map<string, CacheEntry>()
@@ -75,29 +83,35 @@ export async function loadWidgetDayBundleCached(
   userId: string,
   date: string,
   opts?: { bypassCache?: boolean },
-): Promise<{ goals: DailyGoalDef[]; sessions: TimeSession[]; extraMinutes: number }> {
+): Promise<WidgetDayBundle> {
   const key = cacheKey(userId, date)
   const now = Date.now()
   const hit = cache.get(key)
   if (!opts?.bypassCache && hit && now - hit.at < TTL_MS) {
-    return { goals: hit.goals, sessions: hit.sessions, extraMinutes: hit.extraMinutes }
+    return {
+      goals: hit.goals,
+      sessions: hit.sessions,
+      extraMinutes: hit.extraMinutes,
+      dayLimitMinutes: hit.dayLimitMinutes,
+    }
   }
 
   const userIdMatch = { userId: { equals: userId, mode: 'insensitive' as const } }
-  const [goalRow, sessionRows, extraMinutes] = await Promise.all([
+  const [goalRow, sessionRows, allowance] = await Promise.all([
     prisma.userGoalSettings.findFirst({ where: userIdMatch }),
     prisma.timeSession.findMany({
       where: excludePhoneDeletionTombstones({ ...userIdMatch, date }),
       orderBy: { startTime: 'asc' },
     }),
-    unproductiveExtraMinutes(userId, date),
+    loadUnproductiveAllowance(userId, date),
   ])
 
   const goals = normalizeStoredGoals(goalRow?.goalsJson ?? null)
   const sessions = sessionRows.map(rowToTimeSession)
-  cache.set(key, { at: now, goals, sessions, extraMinutes })
+  const bundle: WidgetDayBundle = { goals, sessions, ...allowance }
+  cache.set(key, { at: now, ...bundle })
   prune()
-  return { goals, sessions, extraMinutes }
+  return bundle
 }
 
 /** Call after any mutation that affects this user's timeline or goal settings. */

@@ -34,6 +34,8 @@ export type ComputeWidgetDailyGoalItemsArgs = {
   activeSessionId?: string | null
   /** Extra unproductive minutes claimed via hold-to-unlock on this day. */
   extraMinutes?: number
+  /** Allowance set for this day on the website (replaces the schedule). */
+  dayLimitMinutes?: number | null
 }
 
 /**
@@ -46,9 +48,15 @@ export function computeWidgetDailyGoalItems({
   sessions,
   activeSessionId = null,
   extraMinutes = 0,
+  dayLimitMinutes,
 }: ComputeWidgetDailyGoalItemsArgs): WidgetGoalItem[] {
-  const unproductiveBudget = unproductiveBudgetLimitMinutes(date, extraMinutes)
-  const unproductiveDone = unproductiveMinutesToday(sessions, activeSessionId)
+  const unproductiveBudget = unproductiveBudgetLimitMinutes(
+    date,
+    extraMinutes,
+    new Date(),
+    dayLimitMinutes,
+  )
+  const unproductiveDone = unproductiveMinutesToday(sessions)
   const unproductivePct =
     unproductiveBudget > 0
       ? Math.min(

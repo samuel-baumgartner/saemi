@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Saemi Unproductive Limit",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Blocks YouTube/Instagram once the unlocked part of the daily allowance (phone + laptop) is used up.",
   "permissions": [
     "tabs",
@@ -20,6 +20,9 @@
     "*://instagr.am/*",
     "*://ig.me/*"
   ],
+  "action": {
+    "default_title": "Saemi Unproductive Limit"
+  },
   "background": {
     "service_worker": "background.js"
   },

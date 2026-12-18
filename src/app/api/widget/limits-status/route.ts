@@ -41,12 +41,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const fresh = request.nextUrl.searchParams.get('fresh') === '1'
-    const { goals, sessions, extraMinutes } = await loadWidgetDayBundleCached(
+    const bundle = await loadWidgetDayBundleCached(
       userId,
       date,
       { bypassCache: fresh },
     )
-    return NextResponse.json(buildLimitStatus(date, goals, sessions, extraMinutes))
+    return NextResponse.json(buildLimitStatus(date, bundle.goals, bundle.sessions, bundle))
   } catch (e) {
     console.error('GET /api/widget/limits-status', e)
     return NextResponse.json(

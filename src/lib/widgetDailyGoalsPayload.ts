@@ -22,7 +22,7 @@ export async function getWidgetDailyGoalsPayload(
   options?: WidgetDailyGoalsOptions,
 ): Promise<{ date: string; items: WidgetGoalItem[] }> {
   const activeSessionId = options?.activeSessionId ?? null
-  const { goals, sessions, extraMinutes } = await loadWidgetDayBundleCached(
+  const { goals, sessions, extraMinutes, dayLimitMinutes } = await loadWidgetDayBundleCached(
     userId,
     date,
   )
@@ -32,6 +32,7 @@ export async function getWidgetDailyGoalsPayload(
     sessions,
     activeSessionId,
     extraMinutes,
+    dayLimitMinutes,
   })
   return { date, items }
 }

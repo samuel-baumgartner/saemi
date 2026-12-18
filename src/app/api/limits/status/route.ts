@@ -24,12 +24,12 @@ export async function GET(request: NextRequest) {
       : getServerCalendarDateString(new Date())
 
   try {
-    const { goals, sessions, extraMinutes } = await loadWidgetDayBundleCached(
+    const bundle = await loadWidgetDayBundleCached(
       userId,
       date,
       { bypassCache: true }
     )
-    return NextResponse.json(buildLimitStatus(date, goals, sessions, extraMinutes))
+    return NextResponse.json(buildLimitStatus(date, bundle.goals, bundle.sessions, bundle))
   } catch (e) {
     console.error('GET /api/limits/status', e)
     return NextResponse.json(

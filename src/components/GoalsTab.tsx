@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useRef } from 'react'
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { TimeSession } from '@/types/task'
 import {
   formatCalendarWeekRangeLabel,
@@ -96,19 +96,61 @@ export function GoalsTab({
   )
 
   const [extraMinutes, setExtraMinutes] = useState(0)
+  const [dayLimitMinutes, setDayLimitMinutes] = useState<number | null>(null)
+  const [dayLimitDraft, setDayLimitDraft] = useState('')
+  const [dayLimitSaving, setDayLimitSaving] = useState(false)
+  const [dayLimitError, setDayLimitError] = useState<string | null>(null)
+
+  const applyLimitStatus = useCallback((j: unknown) => {
+    const o = (j ?? {}) as { extraMinutes?: unknown; dayLimitMinutes?: unknown }
+    setExtraMinutes(Number(o.extraMinutes) || 0)
+    const d = o.dayLimitMinutes
+    const limit = typeof d === 'number' && Number.isFinite(d) ? d : null
+    setDayLimitMinutes(limit)
+    setDayLimitDraft(limit === null ? '' : String(Math.round((limit / 60) * 100) / 100))
+  }, [])
+
   useEffect(() => {
     let cancelled = false
     setExtraMinutes(0)
+    setDayLimitMinutes(null)
+    setDayLimitDraft('')
+    setDayLimitError(null)
     fetch(`/api/limits/status?date=${encodeURIComponent(progressDate)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
-        if (!cancelled) setExtraMinutes(Number(j?.extraMinutes) || 0)
+        if (!cancelled && j) applyLimitStatus(j)
       })
       .catch(() => {})
     return () => {
       cancelled = true
     }
-  }, [progressDate])
+  }, [progressDate, applyLimitStatus])
+
+  const saveDayLimit = useCallback(
+    async (hours: number | null) => {
+      setDayLimitSaving(true)
+      setDayLimitError(null)
+      try {
+        const res = await fetch('/api/limits/day', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            date: progressDate,
+            minutes: hours === null ? null : Math.round(hours * 60),
+          }),
+        })
+        const j = await res.json().catch(() => null)
+        if (!res.ok) throw new Error((j && j.error) || `HTTP ${res.status}`)
+        applyLimitStatus(j)
+      } catch (e) {
+        setDayLimitError(e instanceof Error ? e.message : String(e))
+      } finally {
+        setDayLimitSaving(false)
+      }
+    },
+    [progressDate, applyLimitStatus]
+  )
 
   const progressPayload = useMemo(() => {
     const items = computeWidgetDailyGoalItems({
@@ -117,9 +159,10 @@ export function GoalsTab({
       sessions: daySessions,
       activeSessionId: null,
       extraMinutes,
+      dayLimitMinutes,
     })
     return { date: progressDate, items }
-  }, [displayGoals, daySessions, progressDate, extraMinutes])
+  }, [displayGoals, daySessions, progressDate, extraMinutes, dayLimitMinutes])
 
   const doneByGoalId = useMemo(() => {
     const m: Record<string, number> = {}
@@ -446,6 +489,54 @@ export function GoalsTab({
                       {extraMinutes > 0 && ` Extra taken this day: ${extraMinutes} min.`}
                     </span>
                   </div>
+                  {progressDate >= todayStr && (
+                    <form
+                      className="mt-2 flex flex-wrap items-center gap-2 text-xs text-white/60"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        const h = Number(dayLimitDraft.replace(',', '.'))
+                        if (!dayLimitDraft.trim() || !Number.isFinite(h) || h < 0 || h > 24) {
+                          setDayLimitError('Enter hours between 0 and 24')
+                          return
+                        }
+                        void saveDayLimit(h)
+                      }}
+                    >
+                      <label htmlFor="day-limit-hours">Allowance for this day (hours):</label>
+                      <input
+                        id="day-limit-hours"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="schedule"
+                        value={dayLimitDraft}
+                        onChange={(e) => setDayLimitDraft(e.target.value)}
+                        className="w-20 rounded-md bg-black/40 border border-white/15 px-2 py-1 text-white tabular-nums"
+                      />
+                      <button
+                        type="submit"
+                        disabled={dayLimitSaving}
+                        className="rounded-md bg-white/10 hover:bg-white/15 px-2 py-1 text-white disabled:opacity-50"
+                      >
+                        {dayLimitSaving ? 'Saving…' : 'Set'}
+                      </button>
+                      {dayLimitMinutes !== null && (
+                        <button
+                          type="button"
+                          disabled={dayLimitSaving}
+                          onClick={() => void saveDayLimit(null)}
+                          className="rounded-md px-2 py-1 text-white/60 hover:text-white disabled:opacity-50"
+                        >
+                          Back to schedule
+                        </button>
+                      )}
+                      {dayLimitMinutes !== null && !dayLimitError && (
+                        <span className="text-white/45">
+                          {dayLimitMinutes} min for this day, all available now.
+                        </span>
+                      )}
+                      {dayLimitError && <span className="text-red-400">{dayLimitError}</span>}
+                    </form>
+                  )}
                 </div>
                 <div className="w-full sm:w-36 shrink-0 block">
                   <span className="text-xs text-white/45 block mb-1">

@@ -5,6 +5,7 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import java.util.concurrent.Executors
@@ -35,6 +36,8 @@ class UnproductiveAccessibilityService : AccessibilityService() {
     private val watchTick = object : Runnable {
         override fun run() {
             if (isOnTargetNow()) {
+                // A fullscreen video sends no events; keep its stretch in the use log open.
+                TargetUseLog.note(this@UnproductiveAccessibilityService, true)
                 requestLimitCheck(lastTarget)
                 mainHandler.postDelayed(this, watchIntervalMs)
             } else {
@@ -84,6 +87,10 @@ class UnproductiveAccessibilityService : AccessibilityService() {
             TargetUseLog.note(this, false)
             return
         }
+        // The status bar, notification shade and keyboard draw over the app without
+        // leaving it. Treating them as "left YouTube" ended the counted stretch while the
+        // video kept playing behind them.
+        if (isOverlayPackage(pkg)) return
         if (TamperGuard.isGuardedPackage(this, pkg)) {
             TargetUseLog.note(this, false)
             guardSettings(event)
@@ -166,6 +173,16 @@ class UnproductiveAccessibilityService : AccessibilityService() {
         } finally {
             root.recycle()
         }
+    }
+
+    private fun isOverlayPackage(pkg: String): Boolean {
+        if (pkg == "com.android.systemui") return true
+        val ime = try {
+            Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+        } catch (_: Exception) {
+            null
+        }
+        return ime != null && ime.substringBefore('/') == pkg
     }
 
     private fun packageFromActiveWindow(): String? {

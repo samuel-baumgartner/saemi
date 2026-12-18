@@ -68,13 +68,43 @@ async function fetchLimitStatus() {
     return lastStatus;
   }
   const url = `${LIMIT_ENDPOINT}?date=${encodeURIComponent(today)}`;
-  const res = await fetch(url, { credentials: 'include' });
-  if (!res.ok) throw new Error('limit status ' + res.status);
-  const json = await res.json();
+  let json;
+  try {
+    const res = await fetch(url, { credentials: 'include' });
+    if (!res.ok) {
+      throw new Error(
+        res.status === 401
+          ? 'Not logged in to samuelbaumgartner.ch: the limit is NOT enforced'
+          : 'limit status HTTP ' + res.status,
+      );
+    }
+    json = await res.json();
+  } catch (e) {
+    showProblem(String(e?.message || e));
+    throw e;
+  }
+  showProblem(null);
   lastStatus = json;
   lastStatusForDate = today;
   lastStatusAt = now;
   return json;
+}
+
+/**
+ * Without a status the extension can't block anything. That used to fail silently (e.g.
+ * after the login cookie expired), so YouTube stayed open forever; now the icon shows a
+ * red "!" and the reason on hover.
+ */
+function showProblem(message) {
+  try {
+    chrome.action.setBadgeText({ text: message ? '!' : '' });
+    chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
+    chrome.action.setTitle({
+      title: message ? 'Saemi limit: ' + message : 'Saemi Unproductive Limit',
+    });
+  } catch {
+    // action API missing: nothing to show
+  }
 }
 
 /**

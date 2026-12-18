@@ -262,17 +262,50 @@ export function weeklyGoalsMetCount(rollups: WeeklyGoalRollup[]): number {
   return rollups.filter((r) => r.met).length
 }
 
+/** A still-open unproductive row (no end time yet) counts up to now, but at most this long. */
+const OPEN_UNPRODUCTIVE_SESSION_CAP_MS = 3 * 60 * 60 * 1000
+
+/**
+ * Instagram + YouTube minutes in `sessions` (phone and laptop combined).
+ *
+ * Counts the wall-clock union of all unproductive rows. Rows that are still running
+ * (TimeChecker sends the current window without an end time) count up to `now`, and time
+ * seen by two sources at once is counted once. The old version floored every row to whole
+ * minutes and counted open rows as 0, so short Instagram / YouTube bursts and the video
+ * you were watching right now never reached the limit.
+ */
 export function unproductiveMinutesToday(
   sessions: TimeSession[],
-  activeSessionId?: string | null
+  now: Date = new Date()
 ): number {
-  let sum = 0
+  const nowMs = now.getTime()
+  const spans: Array<[number, number]> = []
   for (const s of sessions) {
     if (s.source !== 'timechecker' && s.source !== 'phone') continue
     if (!matchesUnproductiveTimechecker(s.activity)) continue
-    sum += sessionDurationMinutes(s, activeSessionId)
+    const start = new Date(s.startTime).getTime()
+    if (!Number.isFinite(start)) continue
+    const end = s.endTime
+      ? new Date(s.endTime).getTime()
+      : Math.min(nowMs, start + OPEN_UNPRODUCTIVE_SESSION_CAP_MS)
+    if (!Number.isFinite(end) || end <= start) continue
+    spans.push([start, end])
   }
-  return sum
+  spans.sort((a, b) => a[0] - b[0])
+  let totalMs = 0
+  let curStart = 0
+  let curEnd = -1
+  for (const [a, b] of spans) {
+    if (a > curEnd) {
+      if (curEnd > curStart) totalMs += curEnd - curStart
+      curStart = a
+      curEnd = b
+    } else if (b > curEnd) {
+      curEnd = b
+    }
+  }
+  if (curEnd > curStart) totalMs += curEnd - curStart
+  return Math.floor(totalMs / 60000)
 }
 
 /**
@@ -293,11 +326,18 @@ export const UNPRODUCTIVE_BUDGET_MAX_MIN = UNPRODUCTIVE_BUDGET_UNLOCKS.reduce(
   0
 )
 
-/** One-off total limits for specific calendar days (replace the schedule entirely). */
+/**
+ * Old one-off day limits from before the allowance could be set on the website (Goals tab
+ * or `PUT /api/limits/day`). A limit set there wins over these. Don't add new ones here.
+ */
 const UNPRODUCTIVE_BUDGET_DAY_OVERRIDES: Readonly<Record<string, number>> = {
   '2026-09-30': 178,
   '2026-11-26': 240,
+  '2026-12-18': 360,
 }
+
+/** Largest allowance that can be set for one day. */
+export const UNPRODUCTIVE_DAY_LIMIT_MAX_MIN = 24 * 60
 
 /**
  * Progress toward your daily goal mix: for each goal we count min(time logged, target).
@@ -338,19 +378,35 @@ export const UNPRODUCTIVE_EXTRA_HOLD_SECONDS = 60
 /**
  * Unproductive minutes unlocked so far on `dateYmd`: past days get the full allowance,
  * future days only the first slice, today the slices whose hour has been reached.
- * `extraMinutes` (claimed via hold-to-unlock) is added on top.
+ * A fixed allowance for the day (`dayLimitMinutes`, set on the website) replaces that
+ * schedule and is available all at once. `extraMinutes` (hold-to-unlock) is added on top.
  */
 export function unproductiveBudgetLimitMinutes(
   dateYmd: string,
   extraMinutes = 0,
-  now: Date = new Date()
+  now: Date = new Date(),
+  dayLimitMinutes?: number | null
 ): number {
-  return scheduledUnproductiveMinutes(dateYmd, now) + Math.max(0, extraMinutes)
+  const base =
+    fixedUnproductiveDayLimit(dateYmd, dayLimitMinutes) ??
+    scheduledUnproductiveMinutes(dateYmd, now)
+  return Math.max(0, base) + Math.max(0, extraMinutes)
+}
+
+/**
+ * The fixed allowance for a day: the one set on the website (null = cleared there, back to
+ * the schedule), else, when nothing was set (undefined), an old code override,
+ * else null (the 00:00 / 12:00 / 19:00 schedule applies).
+ */
+export function fixedUnproductiveDayLimit(
+  dateYmd: string,
+  dayLimitMinutes?: number | null
+): number | null {
+  if (dayLimitMinutes !== undefined) return dayLimitMinutes
+  return UNPRODUCTIVE_BUDGET_DAY_OVERRIDES[dateYmd] ?? null
 }
 
 function scheduledUnproductiveMinutes(dateYmd: string, now: Date): number {
-  const override = UNPRODUCTIVE_BUDGET_DAY_OVERRIDES[dateYmd]
-  if (override !== undefined) return override
   const today = formatDateYmdInCalendarTz(now)
   if (dateYmd < today) return UNPRODUCTIVE_BUDGET_MAX_MIN
   if (dateYmd > today) return UNPRODUCTIVE_BUDGET_UNLOCKS[0]?.minutes ?? 0
@@ -363,13 +419,14 @@ function scheduledUnproductiveMinutes(dateYmd: string, now: Date): number {
 
 /**
  * Next time more unproductive minutes unlock today, or null if the day's allowance is
- * complete. Assumes a whole-hour UTC offset for the calendar timezone.
+ * complete or fixed for the day. Assumes a whole-hour UTC offset for the calendar timezone.
  */
 export function nextUnproductiveUnlock(
   dateYmd: string,
-  now: Date = new Date()
+  now: Date = new Date(),
+  dayLimitMinutes?: number | null
 ): { at: Date; minutes: number } | null {
-  if (UNPRODUCTIVE_BUDGET_DAY_OVERRIDES[dateYmd] !== undefined) return null
+  if (fixedUnproductiveDayLimit(dateYmd, dayLimitMinutes) !== null) return null
   if (dateYmd !== formatDateYmdInCalendarTz(now)) return null
   const hour = getCalendarHour(now)
   const next = UNPRODUCTIVE_BUDGET_UNLOCKS.find((u) => u.hour > hour)

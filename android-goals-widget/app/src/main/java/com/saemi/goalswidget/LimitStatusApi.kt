@@ -14,6 +14,8 @@ data class LimitStatus(
     val limitMinutes: Int,
     val extraMinutes: Int,
     val isOverLimit: Boolean,
+    /** Allowance fixed for the day on the website (replaces the 12:00 / 19:00 schedule), or null. */
+    val dayLimitMinutes: Int? = null,
 )
 
 object LimitStatusApi {
@@ -92,6 +94,11 @@ object LimitStatusApi {
                         limitMinutes = json.optInt("limitMinutes", 120),
                         extraMinutes = json.optInt("extraMinutes", 0),
                         isOverLimit = json.optBoolean("isOverLimit", false),
+                        dayLimitMinutes = if (json.isNull("dayLimitMinutes")) {
+                            null
+                        } else {
+                            json.optInt("dayLimitMinutes", -1).takeIf { it >= 0 }
+                        },
                     ),
                 )
             }

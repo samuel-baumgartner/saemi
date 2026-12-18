@@ -142,7 +142,7 @@ object BlockOverlay {
                 WidgetPrefs.getBaseUrl(app),
                 WidgetPrefs.getToken(app),
             )
-            result.getOrNull()?.let { LimitStatusCache.applyClaimedStatus(it) }
+            result.getOrNull()?.let { LimitStatusCache.applyClaimedStatus(app, it) }
             mainHandler.post {
                 claiming = false
                 val shown = view ?: return@post
