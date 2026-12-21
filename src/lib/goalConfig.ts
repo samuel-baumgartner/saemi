@@ -335,6 +335,7 @@ const UNPRODUCTIVE_BUDGET_DAY_OVERRIDES: Readonly<Record<string, number>> = {
   '2026-11-26': 240,
   '2026-12-18': 360,
   '2026-12-20': 240,
+  '2026-12-21': 150,
 }
 
 /** Largest allowance that can be set for one day. */
