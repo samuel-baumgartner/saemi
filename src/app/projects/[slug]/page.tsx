@@ -32,34 +32,33 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   const url = absoluteUrl(`/projects/${project.id}`);
 
   return (
-    <main className="portfolio min-h-screen bg-[#0b1018] px-6 py-8 sm:py-12">
+    <main className="portfolio project-page">
       <a href="#project-content" className="portfolio-skip-link">Skip to project details</a>
       <article className="portfolio-container">
-        <nav aria-label="Breadcrumb" className="mb-10 text-sm text-slate-400">
-          <ol className="flex flex-wrap items-center gap-3">
-            <li><Link href="/" className="hover:text-white">{site.name}</Link></li>
+        <nav aria-label="Breadcrumb" className="project-crumbs">
+          <ol>
+            <li><Link href="/">{site.name}</Link></li>
             <li aria-hidden="true">/</li>
-            <li><Link href="/#projects" className="hover:text-white">Projects</Link></li>
+            <li><Link href="/#projects">Projects</Link></li>
             <li aria-hidden="true">/</li>
-            <li aria-current="page" className="text-sky-200">{project.shortTitle}</li>
+            <li aria-current="page">{project.shortTitle}</li>
           </ol>
         </nav>
-        <header className="mb-10 max-w-4xl">
-          <p className="portfolio-eyebrow">Selected work / Project case study</p>
-          <h1 className="text-4xl font-semibold leading-tight tracking-tight text-white sm:text-5xl">{project.title}</h1>
-          <p className="mt-6 text-lg leading-8 text-slate-300">{project.description}</p>
+        <header className="project-head">
+          <h1>{project.title}</h1>
+          <p>{project.description}</p>
         </header>
         <div id="project-content" className="scroll-mt-6">
           <ProjectDetails projectId={project.id} />
         </div>
-        <aside aria-labelledby="more-projects-title" className="mt-16 border-t border-white/10 pt-8">
-          <h2 id="more-projects-title" className="mb-5 text-2xl font-medium text-white">More projects</h2>
-          <ul className="flex flex-wrap gap-x-6 gap-y-4 text-sky-200">
+        <aside aria-labelledby="more-projects-title" className="project-more">
+          <h2 id="more-projects-title">More projects</h2>
+          <ul>
             {Object.values(projectSummaries).filter(item => item.id !== project.id).map(item => (
-              <li key={item.id}><Link href={`/projects/${item.id}`} prefetch={false} className="underline-offset-4 hover:underline">{item.shortTitle}</Link></li>
+              <li key={item.id}><Link href={`/projects/${item.id}`} prefetch={false}>{item.shortTitle}</Link></li>
             ))}
           </ul>
-          <Link href="/#contact" className="portfolio-button mt-8">Contact Samuel</Link>
+          <Link href="/#contact" className="portfolio-button">Contact Samuel</Link>
         </aside>
       </article>
       <StructuredData data={{

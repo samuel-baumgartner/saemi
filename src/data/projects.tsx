@@ -22,25 +22,27 @@ export const projects: Project[] = [
     ...projectSummaries['provincia'],
     type: 'personal',
     tags: [{ label: 'Game Development' }, { label: 'Godot 4' }, { label: 'Simulation' }],
-    metadata: { place: 'Colony building meets tactical combat', date: 'In development' },
+    metadata: { place: 'Colony building meets tactical combat', date: 'Early build, free to play' },
     carouselItems: [
-      { type: 'image', src: '/provincia/settlement-overview.webp', caption: 'A growing colony: homes, farms, and workshops' },
-      { type: 'image', src: '/provincia/water-aqueduct.webp', caption: 'Water infrastructure: an aqueduct through the settlement' },
-      { type: 'image', src: '/provincia/production.webp', caption: 'Inside the settlement: workshops and production buildings' },
-      { type: 'image', src: '/provincia/sandbox-infantry.webp', caption: 'Battle sandbox: legionaries meet barbarian infantry' },
-      { type: 'image', src: '/provincia/battle-close.webp', caption: 'Defending the settlement: combat on the front line' },
-      { type: 'image', src: '/provincia/sandbox-formations.webp', caption: 'Battle sandbox: opposing armies in formation' },
+      { type: 'image', src: '/provincia/colony-aqueduct.webp', caption: 'A Roman colony, with its aqueduct running through the town' },
+      { type: 'image', src: '/provincia/colony-overview.webp', caption: 'The whole colony, from the river to the workshops' },
+      { type: 'image', src: '/provincia/river-quarter.webp', caption: 'The church and timber-framed homes by the river' },
+      { type: 'image', src: '/provincia/bath-house.webp', caption: 'The bath house among the tiled roofs' },
+      { type: 'image', src: '/provincia/interface.webp', caption: 'The game interface: supplies, map, alerts, and construction' },
+      { type: 'image', src: '/provincia/battle-line.webp', caption: 'Legionaries hold the line in front of the town' },
     ],
-    headerContent: createProjectHeader('Provincia', [{ label: 'Godot 4' }, { label: 'Personal Project' }, { label: 'In development' }], 'Build a colony. Command its defense.'),
+    headerContent: createProjectHeader('Provincia', [{ label: 'Godot 4' }, { label: 'Personal Project' }, { label: 'Early build' }], 'Build a colony. Bring it water. Take the valleys.'),
     content: (
       <div className="space-y-8 py-6">
-        {createHighlightedSection('A living settlement', <p className="leading-relaxed text-gray-700">Provincia is my Roman-inspired colony simulation, built with Godot. The project brings together settlement building, resource production, water infrastructure, and the people who keep a colony running.</p>)}
+        {createHighlightedSection('A living settlement', <p className="leading-relaxed text-gray-700">Provincia is my Roman colony builder, made with Godot 4 and built around water. You house your colonists, connect homes to sewers and aqueducts, and run the production chains that keep the town growing. An early build is free to play on Windows, macOS, and Linux, in 20 languages.</p>)}
         {createSectionHeader('From colony to battlefield')}
         {createFeatureList([
-          { title: 'Tactical battles', description: 'Command formations of soldiers and defend the settlement against raids.', color: 'bg-sky-500' },
-          { title: 'A growing simulation', description: 'Connect housing, workplaces, resources, and water as the colony expands.', color: 'bg-blue-500' },
-          { title: 'An ongoing game project', description: 'In-engine captures show settlement building, water infrastructure, production, and the battle system during development.', color: 'bg-indigo-500' },
+          { title: 'Water that matters', description: 'Water is simulated cell by cell. Aqueduct pressure depends on height and distance, and homes need it for their final upgrade.', color: 'bg-sky-500' },
+          { title: 'From clay to roof tiles', description: 'Fourteen production buildings feed four stages of housing and a church that grows through five tiers.', color: 'bg-blue-500' },
+          { title: 'Conquest', description: 'Your soldiers are your colonists. Arm them, set their formations, conquer five territories, and hold them against counterattacks.', color: 'bg-indigo-500' },
         ])}
+        {createSectionHeader('Play it')}
+        <p>Download the game on <a href="https://cybersaemi.itch.io/provincia" target="_blank" rel="noopener noreferrer">itch.io</a> or read more at <a href="https://provincia.ch" target="_blank" rel="noopener noreferrer">provincia.ch</a>.</p>
       </div>
     ),
   },
@@ -55,7 +57,8 @@ export const projects: Project[] = [
     ],
     metadata: {},
     carouselItems: [
-      { type: 'model', src: '/Kugel_rerender6.glb' },
+      { type: 'model', src: '/models/robot-v2.glb', caption: 'Version 2: the current design, with two arms' },
+      { type: 'model', src: '/Kugel_rerender6.glb', caption: 'Version 1: the original internal mechanism' },
     ],
     headerContent: createProjectHeader(
       'Remote Controlled Ball',
@@ -77,8 +80,11 @@ export const projects: Project[] = [
                 I built a remote-controlled spherical robot that can be controlled from a smartphone. The ball hosts its own web interface that I can connect to wirelessly, allowing me to control movement and direction in real-time.
               </p>
               <p className="text-gray-700 leading-relaxed text-base mt-4">
-                The 3D model shows the internal mechanism, which is designed to fit inside an outer spherical shell. A copper rod connects the inner frame firmly to the outer ball shell, ensuring the mechanism can transfer motion to the ball.
+                In the first version, a copper rod connects the inner frame firmly to the outer ball shell, so the mechanism can transfer its motion to the ball.
           </p>
+              <p className="text-gray-700 leading-relaxed text-base mt-4">
+                I am now designing the second version: a Ø 220 mm clear shell with two arms that sit on the axle. The design currently has 294 parts, and 98 pieces to print.
+              </p>
             </div>,
           'from-blue-500 to-purple-500',
           'bg-blue-50',
@@ -86,7 +92,16 @@ export const projects: Project[] = [
           )}
         </div>
         <div className="space-y-6 mt-16">
-          {createSectionHeader('Key Features', 'from-purple-500 to-pink-500')}
+          {createSectionHeader('Version 2')}
+          {createFeatureList([
+            { title: 'Rolling', description: 'the main motor drives a ring gear on the inside of the shell' },
+            { title: 'Steering', description: 'a motor climbs a U-shaped track with a ballast of coins, which shifts the centre of mass to one side' },
+            { title: 'Arms', description: 'six stepper motors inside the ball drive the shoulders and joints through shafts that run out along the axle' },
+            { title: 'Electronics', description: 'an ESP32-S3 controls the stepper drivers' },
+          ])}
+        </div>
+        <div className="space-y-6 mt-16">
+          {createSectionHeader('Version 1', 'from-purple-500 to-pink-500')}
           {createFeatureList([
             { title: 'Web Interface', description: 'website hosted on the ball, accessible from smartphone for control', color: 'bg-blue-500' },
             { title: 'Forward Movement', description: 'the entire inner mechanism spins around its own axis, propelling the ball forward', color: 'bg-green-500' },
@@ -98,7 +113,7 @@ export const projects: Project[] = [
           'Mechanical Design',
           <div>
           <p className="text-gray-700 leading-relaxed text-base">
-              The 3D model displays the internal mechanism that sits inside the outer ball shell. The copper rod is firmly connected to the outer shell, creating a rigid connection between the inner frame and the ball.
+              In version 1, the copper rod is firmly connected to the outer shell, creating a rigid connection between the inner frame and the ball.
             </p>
             <p className="text-gray-700 leading-relaxed text-base mt-4">
               For forward movement, the entire inner assembly rotates around its central axis. This rotation is transferred through the copper rod to the outer shell, causing the ball to roll forward. For sideways movement, a second motor shifts an internal mass to one side, tilting the ball and creating differential motion that results in left or right movement.
@@ -109,9 +124,9 @@ export const projects: Project[] = [
           {createSectionHeader('Skills Demonstrated', 'from-indigo-500 to-blue-500')}
           {createTechStack([
             { category: 'Control Theory', technology: 'PID control, stability analysis', color: 'bg-indigo-500' },
-            { category: 'Embedded Systems', technology: 'microcontroller programming', color: 'bg-blue-500' },
+            { category: 'Embedded Systems', technology: 'ESP32-S3, stepper motor control', color: 'bg-blue-500' },
             { category: 'Hardware Integration', technology: 'sensors, actuators, communication modules', color: 'bg-green-500' },
-            { category: '3D Modeling', technology: 'Blender, mechanical design', color: 'bg-purple-500' },
+            { category: 'CAD', technology: 'SolidCraft for version 2, Blender for version 1', color: 'bg-purple-500' },
           ])}
         </div>
       </div>
@@ -179,7 +194,7 @@ export const projects: Project[] = [
         <div className="space-y-4 mt-12">
           {createSectionHeader('Test it yourself', 'from-amber-600 to-orange-500')}
           <p className="text-gray-700 leading-relaxed text-base">
-            Move your mouse over the CAD machine to tilt the plate in X and Y and watch the ball accelerate downhill under the same gravity coupling a planner and controller have to fight on the real system.
+            Move your mouse, or drag a finger, over the CAD machine to tilt the plate in X and Y and watch the ball accelerate downhill under the same gravity coupling a planner and controller have to fight on the real system.
           </p>
           <BallOnPlatePlayground />
         </div>
@@ -196,12 +211,12 @@ export const projects: Project[] = [
               </h3>
               <div className="space-y-6">
                 <div className="bg-white/70 rounded-xl p-6 md:p-7 border border-indigo-100">
-                  <div className="flex items-start gap-6 md:gap-8 pl-4 md:pl-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6 md:gap-8 md:pl-6">
                     <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-blue-100 border-2 border-blue-300 flex items-center justify-center mt-1">
                       <span className="text-blue-900 font-bold text-sm leading-none">1</span>
                     </div>
                     <div className="flex-1">
-                      <h4 className="font-bold text-lg text-gray-900 mb-2 flex items-center gap-2">
+                      <h4 className="font-bold text-lg text-gray-900 mb-2 flex flex-wrap items-center gap-2">
                         Rapidly-Exploring Random Tree (RRT)
                         <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700 font-semibold">Classic</span>
                       </h4>
@@ -212,12 +227,12 @@ export const projects: Project[] = [
                   </div>
                 </div>
                 <div className="bg-white/70 rounded-xl p-6 md:p-7 border border-purple-100">
-                  <div className="flex items-start gap-6 md:gap-8 pl-4 md:pl-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6 md:gap-8 md:pl-6">
                     <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-purple-100 border-2 border-purple-300 flex items-center justify-center mt-1">
                       <span className="text-purple-900 font-bold text-sm leading-none">2</span>
                     </div>
                     <div className="flex-1">
-                      <h4 className="font-bold text-lg text-gray-900 mb-2 flex items-center gap-2">
+                      <h4 className="font-bold text-lg text-gray-900 mb-2 flex flex-wrap items-center gap-2">
                         RRT*: Asymptotically Optimal RRT
                         <span className="text-xs px-2 py-1 rounded-full bg-purple-100 text-purple-700 font-semibold">Optimized</span>
                       </h4>
@@ -228,12 +243,12 @@ export const projects: Project[] = [
                   </div>
                 </div>
                 <div className="bg-white/70 rounded-xl p-6 md:p-7 border border-purple-100">
-                  <div className="flex items-start gap-6 md:gap-8 pl-4 md:pl-6">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-6 md:gap-8 md:pl-6">
                     <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-indigo-100 border-2 border-indigo-300 flex items-center justify-center mt-1">
                       <span className="text-purple-900 font-bold text-sm leading-none">3</span>
                     </div>
                     <div className="flex-1">
-                      <h4 className="font-bold text-lg text-gray-900 mb-2 flex items-center gap-2">
+                      <h4 className="font-bold text-lg text-gray-900 mb-2 flex flex-wrap items-center gap-2">
                         RRT*-Smart: Biased, Beacon-Guided Optimization
                         <span className="text-xs px-2 py-1 rounded-full bg-indigo-100 text-indigo-700 font-semibold">Advanced</span>
                       </h4>
@@ -267,6 +282,39 @@ export const projects: Project[] = [
             This project was developed as part of coursework at ETH Zurich, demonstrating advanced understanding of path planning algorithms, control theory, and their practical application in robotics systems.
           </p>
         </div>
+      </div>
+    ),
+  },
+  {
+    ...projectSummaries['flora-ai'],
+    type: 'hackathon',
+    tags: [{ label: 'Hackathon' }, { label: 'St. Gallen' }, { label: 'March 2026' }],
+    metadata: { location: 'St. Gallen', date: 'March 2026', place: '🥈 2nd Place (out of 26 teams)' },
+    carouselItems: [
+      { type: 'image', src: '/flora/zone-map.webp', caption: 'The zone map: four greenhouse zones and their condition' },
+      { type: 'image', src: '/flora/crops.webp', caption: 'Inside a zone: crops, sensors, and the agent’s action queue' },
+      { type: 'image', src: '/flora/mission-control.webp', caption: 'Mission control for the crew' },
+    ],
+    headerContent: createProjectHeader('Flora AI', [{ label: 'Hackathon' }, { label: 'St. Gallen' }, { label: 'March 2026' }], 'An AI agent that keeps a greenhouse on Mars alive.'),
+    content: (
+      <div className="space-y-8">
+        {createHighlightedSection('Overview', <p>Syngenta’s challenge at StartHack 2026 was to feed four astronauts on Mars. Flora AI simulates a greenhouse with four zones and nine crops, and an AI agent runs it: it reads the sensors, spots problems, and acts on them. We built it in 36 hours and placed second out of 26 teams.</p>)}
+        {createSectionHeader('How the agent works')}
+        {createFeatureList([
+          { title: 'Autonomous cycles', description: 'the agent checks the state of the greenhouse, decides what matters, and takes corrective action' },
+          { title: 'Questions in plain language', description: 'the crew can ask why a zone is losing health, and the agent looks into it before answering' },
+          { title: 'Nutrition', description: 'the simulation tracks how much of the crew’s needs each crop covers' },
+          { title: 'Physical rig', description: 'an ESP8266 connects a real sensor demo to the software' },
+        ])}
+        {createSectionHeader('Tech Stack')}
+        {createTechStack([
+          { category: 'Frontend', technology: 'Next.js, React, TypeScript, Three.js' },
+          { category: 'Backend', technology: 'Python (FastAPI)' },
+          { category: 'Agent', technology: 'Claude on AWS Bedrock, Strands SDK' },
+          { category: 'Hardware', technology: 'ESP8266 (C++)' },
+        ])}
+        {createSectionHeader('Try it')}
+        <p>Open the <a href="https://flora.samuelbaumgartner.ch" target="_blank" rel="noopener noreferrer">live demo</a> or read the <a href="https://github.com/samuel-baumgartner/Start-Hack-26" target="_blank" rel="noopener noreferrer">source code</a>.</p>
       </div>
     ),
   },
@@ -443,21 +491,21 @@ export const projects: Project[] = [
             <div className="mt-8 pt-6 border-t border-blue-200/60">
               <h3 className="text-xl md:text-2xl font-bold text-gray-900 mb-4">Core Capabilities</h3>
               <div className="grid md:grid-cols-1 gap-4">
-                <div className="bg-white/60 rounded-xl p-5 md:p-6 border border-blue-200/40 transition-all duration-300 ">
+                <div>
                   <div className="flex items-start gap-3">
-                    <div className="flex-shrink-0 w-2 h-2 rounded-full bg-blue-500 mt-2.5"></div>
+                    <div className="flex-shrink-0 w-2 h-2 rounded-full bg-current mt-2.5"></div>
                     <p className="text-gray-700 leading-relaxed text-base md:text-lg">Automated ingestion and alignment of satellite + city datasets into a unified grid</p>
                   </div>
                 </div>
-                <div className="bg-white/60 rounded-xl p-5 md:p-6 border border-blue-200/40 transition-all duration-300 ">
+                <div>
                   <div className="flex items-start gap-3">
-                    <div className="flex-shrink-0 w-2 h-2 rounded-full bg-blue-500 mt-2.5"></div>
+                    <div className="flex-shrink-0 w-2 h-2 rounded-full bg-current mt-2.5"></div>
                     <p className="text-gray-700 leading-relaxed text-base md:text-lg">Unsupervised anomaly detection to identify unusual environmental patterns</p>
                   </div>
                 </div>
-                <div className="bg-white/60 rounded-xl p-5 md:p-6 border border-blue-200/40 transition-all duration-300 ">
+                <div>
                   <div className="flex items-start gap-3">
-                    <div className="flex-shrink-0 w-2 h-2 rounded-full bg-blue-500 mt-2.5"></div>
+                    <div className="flex-shrink-0 w-2 h-2 rounded-full bg-current mt-2.5"></div>
                     <p className="text-gray-700 leading-relaxed text-base md:text-lg">Interactive web map to explore anomalies and underlying layers spatially</p>
                   </div>
                 </div>
@@ -525,20 +573,6 @@ export const projects: Project[] = [
             { category: 'Deployment', technology: 'Vercel', color: 'bg-orange-500' },
           ])}
         </div>
-        <div className="space-y-3 bg-gradient-to-br from-blue-50 via-purple-50/50 to-blue-50 rounded-2xl p-7 md:p-9 border border-gray-200/60 ">
-          {createSectionHeader('Live Demo', 'from-blue-500 to-purple-500')}
-          <div className="space-y-2 pt-1">
-            <a
-              href="https://www.urbanlens.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-800 hover:underline font-semibold text-base transition-colors duration-200 inline-flex items-center gap-2"
-            >
-              <span>🌐</span>
-              <span>https://www.urbanlens.app/</span>
-            </a>
-          </div>
-        </div>
       </div>
     ),
   },
@@ -548,12 +582,12 @@ export const projects: Project[] = [
     tags: [
       { label: 'Hackathon', color: 'bg-blue-100 text-blue-800' },
       { label: 'St Gallen' },
-      { label: 'March 2025' },
+      { label: '2024' },
       { label: 'Team of 4' },
     ],
     metadata: {
       location: 'St Gallen',
-      date: 'March 2025',
+      date: '2024',
       teamSize: 'Team of 4',
     },
     carouselItems: [
@@ -567,7 +601,7 @@ export const projects: Project[] = [
       [
         { label: 'Hackathon', color: 'bg-blue-100 text-blue-800' },
         { label: 'St Gallen' },
-        { label: 'March 2025' },
+        { label: '2024' },
         { label: 'Team of 4' },
       ],
       'A web app to improve workplace well-being through AI coaching, gamified goal tracking, and social engagement.'

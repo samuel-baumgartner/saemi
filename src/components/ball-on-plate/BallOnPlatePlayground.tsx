@@ -35,7 +35,7 @@ export default function BallOnPlatePlayground() {
   const [tiltX, setTiltX] = useState(0);
   const [tiltY, setTiltY] = useState(0);
   const [resetKey, setResetKey] = useState(0);
-  const [status, setStatus] = useState("Move the mouse over the machine. Tilt it and watch the ball move freely.");
+  const [status, setStatus] = useState("Move the mouse or a finger over the machine. Tilt it and watch the ball move freely.");
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -122,7 +122,7 @@ export default function BallOnPlatePlayground() {
           {ready && !failed
             ? hovering
               ? `Pitch ${(tiltX * 180) / Math.PI >= 0 ? "+" : ""}${((tiltX * 180) / Math.PI).toFixed(1)}° · Roll ${(tiltY * 180) / Math.PI >= 0 ? "+" : ""}${((tiltY * 180) / Math.PI).toFixed(1)}°`
-              : "Move mouse to tilt · leave to level"
+              : "Move or drag to tilt · let go to level"
             : "Same CAD assembly as above"}
         </div>
       </div>

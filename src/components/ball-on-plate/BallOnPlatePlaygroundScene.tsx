@@ -162,7 +162,7 @@ function World({
     lastSample.current = 0;
     trail.geometry.setDrawRange(0, 0);
     trailDots.geometry.setDrawRange(0, 0);
-    statusRef.current("Ball centered. Move the mouse over the machine to tilt.");
+    statusRef.current("Ball centered. Move the mouse or a finger over the machine to tilt.");
     invalidate();
   }, [resetKey, invalidate, trail, trailDots]);
 
@@ -231,7 +231,7 @@ function World({
           const speed = Math.hypot(vel.current.x, vel.current.y);
           if (speed < 0.01) {
             vel.current = { x: 0, y: 0 };
-            statusRef.current("Plate level. Move the mouse to tilt.");
+            statusRef.current("Plate level. Move the mouse or a finger to tilt.");
           } else {
             statusRef.current("Ball rolling…");
           }

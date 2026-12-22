@@ -63,7 +63,7 @@ export interface EducationItem {
   title: string;
   subtitle: string;
   description: string;
-  bgColor: 'light' | 'dark';
+  highlight?: { value: string; label: string };
 }
 
 export interface PersonalInfo {

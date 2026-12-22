@@ -27,17 +27,12 @@ export default function BallOnPlateViewer({ eager = false }: { eager?: boolean }
   const [mobile, setMobile] = useState(false);
   const [policy, setPolicy] = useState<PolicySample | null>(null);
   const [scaled, setScaled] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const small = window.matchMedia('(max-width: 767px)');
     const updateSize = () => setMobile(small.matches);
-    const updateReduced = () => setReducedMotion(reduced.matches);
     updateSize();
-    updateReduced();
     small.addEventListener('change', updateSize);
-    reduced.addEventListener('change', updateReduced);
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     // Automatic playback is only requested on the first entrance.
     let entered = false;
@@ -65,7 +60,6 @@ export default function BallOnPlateViewer({ eager = false }: { eager?: boolean }
     return () => {
       onceObserver.disconnect();
       small.removeEventListener('change', updateSize);
-      reduced.removeEventListener('change', updateReduced);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('bop-playground', onPlayground);
     };
@@ -73,7 +67,7 @@ export default function BallOnPlateViewer({ eager = false }: { eager?: boolean }
 
   const activate = () => setEnabled(true);
   // Always looping while visible — no play/pause UI.
-  const playing = enabled && ready && !failed && !reducedMotion && visible && tabActive;
+  const playing = enabled && ready && !failed && visible && tabActive;
 
   return <section className="bop-viewer" aria-label="Interactive Ball-on-Plate simulation" ref={host}>
     <div className="bop-stage">

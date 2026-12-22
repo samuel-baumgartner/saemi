@@ -1,7 +1,11 @@
 import type { Metadata } from "next";
+import { Archivo, B612_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { site } from "@/lib/seo";
 import "./globals.css";
+
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
+const b612 = B612_Mono({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-b612", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -28,7 +32,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" className={`dark ${archivo.variable} ${b612.variable}`}>
       <body>
         {children}
         <Analytics />

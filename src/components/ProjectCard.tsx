@@ -1,28 +1,40 @@
-import { ArrowUpRight } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Project } from '@/types';
+import { ArrowRight } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { projectSummaries, type ProjectId } from '@/data/projectSummaries';
 
-export default function ProjectCard({ project }: { project: Project }) {
-  const label = project.type === 'hackathon' ? 'Hackathon' : project.tags?.some(tag => tag.label === 'ETH Project') ? 'ETH Project' : 'Personal Project';
+/** Large project card with an image on the page background. */
+export function FeatureCard({ id, kind, children }: { id: ProjectId; kind: string; children: ReactNode }) {
+  const project = projectSummaries[id];
   return (
-    <article className="portfolio-project group" data-project-id={project.id}>
-      <Link href={`/projects/${project.id}`} prefetch={false} className="flex flex-1 flex-col text-left">
-        {project.backgroundImage && (
-          <div className="portfolio-project-image relative">
-            <Image src={project.backgroundImage} alt={`${project.shortTitle} project preview`} fill sizes="(max-width: 767px) calc(100vw - 48px), (max-width: 1128px) 50vw, 528px" className="object-cover" />
-          </div>
-        )}
-        <div className="flex flex-1 flex-col p-6 sm:p-7">
-          <div className="mb-5 flex items-center justify-between gap-4 text-xs font-medium uppercase tracking-widest text-sky-300">
-            <span>{label}</span><ArrowUpRight size={18} className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </div>
-          <h3 className="text-2xl font-semibold tracking-tight text-white">{project.shortTitle}</h3>
-          <p className="mt-3 text-sm leading-6 text-slate-300">{project.description}</p>
-          {project.metadata.place && <p className="mt-3 text-sm leading-6 text-slate-300">{project.metadata.place}</p>}
-          {project.metadata.earnings && <p className="mt-2 text-sm text-slate-400">{project.metadata.earnings}</p>}
-          <span className="mt-auto pt-6 text-sm text-sky-200">Read case study <span aria-hidden="true">↗</span></span>
+    <article className="feature-card" data-project-id={id}>
+      <Link href={`/projects/${id}`} prefetch={false}>
+        <div className="feature-media">{children}</div>
+        <div className="feature-copy">
+          <h3>{project.shortTitle}</h3>
+          <p className="feature-kind">{kind}</p>
+          <p>{project.description}</p>
+          <span className="feature-link">Read the case study <ArrowRight size={16} aria-hidden="true" /></span>
         </div>
+      </Link>
+    </article>
+  );
+}
+
+/** Compact row for smaller projects. */
+export function ProjectRow({ id, kind, award }: { id: ProjectId; kind: string; award?: string }) {
+  const project = projectSummaries[id];
+  return (
+    <article className="project-row" data-project-id={id}>
+      <Link href={`/projects/${id}`} prefetch={false}>
+        <div className="row-media"><Image src={project.backgroundImage} alt="" fill sizes="(max-width: 820px) 100vw, 300px" /></div>
+        <div className="row-copy">
+          <h3>{project.shortTitle}</h3>
+          <p className="feature-kind">{kind}</p>
+          <p>{project.description}</p>
+        </div>
+        <div className="row-end">{award && <span className="row-award">{award}</span>}<ArrowRight size={20} aria-hidden="true" /></div>
       </Link>
     </article>
   );

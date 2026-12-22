@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import * as THREE from "three";
 
@@ -38,7 +39,7 @@ export default function ModelViewer({ modelPath, className }: ModelViewerProps) 
 
   useEffect(() => {
     let cancelled = false;
-    const loader = new GLTFLoader();
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     loader
       .loadAsync(modelPath)
       .then((gltf) => {
@@ -54,7 +55,7 @@ export default function ModelViewer({ modelPath, className }: ModelViewerProps) 
 
   if (failed) {
     return (
-      <div className={`flex h-full w-full items-center justify-center px-6 text-center text-sm text-slate-300 ${className || ""}`}>
+      <div className={`flex h-full w-full items-center justify-center px-6 text-center text-sm  ${className || ""}`}>
         The 3D model could not be loaded.
       </div>
     );
@@ -62,16 +63,17 @@ export default function ModelViewer({ modelPath, className }: ModelViewerProps) 
 
   return (
     <div className={`relative h-full w-full ${className || ""}`}>
-      {!scene && <p role="status" className="flex h-full items-center justify-center text-sm text-slate-300">Loading the 3D model…</p>}
+      {!scene && <p role="status" className="flex h-full items-center justify-center text-sm ">Loading the 3D model…</p>}
       {scene && (
         <Canvas
           frameloop="demand"
           dpr={[1, 1.5]}
-          camera={{ position: [0, 0, 8], fov: 50 }}
+          camera={{ position: [2.6, 1.9, 6.2], fov: 42 }}
           gl={{ antialias: true, alpha: true }}
           onCreated={({ gl, scene: threeScene }) => {
             try {
               const pmrem = new THREE.PMREMGenerator(gl);
+              threeScene.environmentIntensity = 0.5;
               threeScene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
               pmrem.dispose();
             } catch {
@@ -79,9 +81,8 @@ export default function ModelViewer({ modelPath, className }: ModelViewerProps) 
             }
           }}
         >
-          <ambientLight intensity={0.7} />
-          <directionalLight position={[8, 10, 6]} intensity={1.4} />
-          <directionalLight position={[-6, 3, -4]} intensity={0.5} />
+          <directionalLight position={[-5, 9, 6]} intensity={1.1} />
+          <directionalLight position={[7, 3, -4]} intensity={0.5} />
           <FittedModel scene={scene} />
           <OrbitControls
             enableZoom={false}

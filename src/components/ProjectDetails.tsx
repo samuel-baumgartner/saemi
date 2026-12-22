@@ -10,11 +10,11 @@ export default function ProjectDetails({ projectId }: { projectId: ProjectId }) 
 
   return (
     <>
-      <div className="mb-8 flex flex-wrap items-center gap-3" aria-label="Project topics">
-        {project.tags.map(tag => <span key={tag.label} className="rounded-full border border-white/15 px-3 py-2 text-xs text-sky-200">{tag.label}</span>)}
-      </div>
+      <ul className="project-tags" aria-label="Project topics">
+        {project.tags.map(tag => <li key={tag.label}>{tag.label}</li>)}
+      </ul>
       <ProjectGallery project={project} />
-      <div className="portfolio-modal portfolio-modal-prose">{project.content}</div>
+      <div className="project-prose">{project.content}</div>
     </>
   );
 }

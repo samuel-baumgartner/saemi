@@ -48,6 +48,15 @@ After starting a production build with `pnpm build` and `pnpm start`, run `pnpm 
 
 The canonical production origin is configured in `src/lib/seo.ts`. Once deployed, submit `https://www.samuelbaumgartner.ch/sitemap.xml` in Google Search Console to request discovery and monitor indexing.
 
+The homepage plays a rendered build of the robot as you scroll (`src/components/RobotStage.tsx`). To redo it after a CAD change, render the frames with Blender and compress them:
+
+```sh
+blender -b --factory-startup -P scripts/robot-render/scene.py -- --glb all_bodies.glb --out /tmp/build --shot build --res 1200
+node scripts/robot-render/encode.mjs /tmp/build - -
+```
+
+The other shots are `wave` (contact section) and `turn` (project card). `--export-glb robot.glb` writes the model for the 3D viewer; pack it with `gltfpack -c -si 0.35 -se 0.002`. Copy and part labels are in `src/data/robotStages.ts`.
+
 Projects open on their dedicated pages, with images, videos, and 3D demos embedded in the page. Run `pnpm exec playwright install chromium`, `pnpm build`, and `pnpm test:browser` to check desktop and mobile navigation, gallery controls, 3D rotation, replay, zoom/reset, and plate tilt/recentering. Tests compare rendered canvas images to verify that interaction changes the scene and reset restores it. Set `PLAYWRIGHT_BASE_URL` to test an already-running server. Software rendering verifies behavior and appearance, not GPU performance.
 
 ## Author

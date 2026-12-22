@@ -17,13 +17,14 @@ from xml.etree import ElementTree
 ORIGIN = "https://www.samuelbaumgartner.ch"
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:3000").rstrip("/")
 PROJECTS = (
-    "provincia", "remote-ball", "ball-on-plate", "zurich-hack",
+    "provincia", "remote-ball", "ball-on-plate", "flora-ai", "zurich-hack",
     "nasa-hack", "start-hack", "overleaf-selfhosted",
 )
 DETAILS = {
     'provincia': 'From colony to battlefield',
     'remote-ball': 'Mechanical Design',
     'ball-on-plate': 'Path Planning Implementation',
+    'flora-ai': 'How the agent works',
     'zurich-hack': 'Natural-language task input',
     'nasa-hack': 'Public Transport',
     'start-hack': 'Core Concept',

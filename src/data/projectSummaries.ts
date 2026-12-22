@@ -6,15 +6,15 @@ export const projectSummaries = {
     id: 'provincia',
     title: 'Provincia: Colony & Combat',
     shortTitle: 'Provincia',
-    description: 'Provincia is a Roman-inspired colony simulation built in Godot 4, combining settlement building, resource management, water infrastructure, and tactical combat.',
-    backgroundImage: '/provincia/settlement-overview.webp',
+    description: 'A Roman colony builder made with Godot 4: aqueducts, sewers, production chains, and battles for five territories. Free to play on Windows, macOS, and Linux.',
+    backgroundImage: '/provincia/colony-aqueduct.webp',
   },
   'remote-ball': {
     id: 'remote-ball',
     title: 'Remote Controlled Ball',
     shortTitle: 'Remote Controlled Ball',
-    description: 'A smartphone-controlled spherical robot by Samuel Baumgartner, combining embedded software, motor control, and an internal mechanism for rolling and steering.',
-    backgroundImage: '/ball/preview-transparent.png',
+    description: 'A spherical robot that rolls and steers from the inside, controlled from a smartphone. The second version adds two arms mounted on its axle.',
+    backgroundImage: '/robot/card.webp',
   },
   'ball-on-plate': {
     id: 'ball-on-plate',
@@ -22,6 +22,13 @@ export const projectSummaries = {
     shortTitle: 'Ball on a Plate',
     description: 'An ETH Zürich control systems project using RRT, RRT*, and RRT*-Smart motion planning to steer a ball on a tilting plate, with interactive CAD and simulation.',
     backgroundImage: '/models/ball-on-plate/card-transparent.png',
+  },
+  'flora-ai': {
+    id: 'flora-ai',
+    title: 'Flora AI – StartHack 2026',
+    shortTitle: 'Flora AI · START Hack',
+    description: 'An AI agent that runs a simulated greenhouse on Mars, with a live dashboard and a physical sensor rig. Built in 36 hours at StartHack 2026, second place out of 26 teams.',
+    backgroundImage: '/flora/zone-map.webp',
   },
   'zurich-hack': {
     id: 'zurich-hack',
@@ -40,7 +47,7 @@ export const projectSummaries = {
   'start-hack': {
     id: 'start-hack',
     title: 'StartHack 2024 | Progress Pact',
-    shortTitle: 'Start Hack 24 - Progress Pact',
+    shortTitle: 'Progress Pact · START Hack',
     description: 'A web app to improve workplace well-being through AI coaching, gamified goal tracking, and social engagement.',
     backgroundImage: "/Start Hack/1.png",
   },
