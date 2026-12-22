@@ -379,9 +379,9 @@ export default function BallOnPlatePlaygroundScene(props: Props) {
         frameloop="demand"
         dpr={[1, 1.5]}
         camera={{ position: assets.config.camera, fov: 38, near: 0.01, far: 20 }}
-        gl={{ antialias: true, alpha: false, powerPreference: "low-power" }}
+        gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
         onCreated={({ gl }) => {
-          gl.setClearColor("#f1f5f9");
+          gl.setClearColor("#f1f5f9", 0);
           gl.toneMapping = THREE.ACESFilmicToneMapping;
         }}
       >

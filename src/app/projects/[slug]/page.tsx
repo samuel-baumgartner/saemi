@@ -5,8 +5,11 @@ import ProjectDetails from '@/components/ProjectDetails';
 import StructuredData from '@/components/StructuredData';
 import { getProjectSummary, projectSummaries } from '@/data/projectSummaries';
 import { absoluteUrl, pageMetadata, site } from '@/lib/seo';
+import { publicViewport } from '@/lib/viewport';
 
 type ProjectPageProps = { params: Promise<{ slug: string }> };
+
+export const viewport = publicViewport;
 
 export const dynamicParams = false;
 

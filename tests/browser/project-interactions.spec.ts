@@ -203,15 +203,15 @@ test('robot build follows the text and stays inside the page', async ({ page }) 
   const stage = page.locator('.robot-stage');
   const count = stage.locator('[data-count]');
   await expect(stage).toHaveClass(/is-live/);
-  await expect(count).toHaveText('294');
+  await expect(count).toHaveText('271');
   await page.locator('#about').evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
-  await expect(count).toHaveText('27');
+  await expect(count).toHaveText('23');
   await expect(stage.locator('.robot-label.is-on').first()).toBeAttached();
   // Every step leads to a different picture, and the robot is whole again at the end.
   const canvas = stage.locator('canvas');
   const opened = await hash(canvas);
   await page.locator('[data-build-step]').last().evaluate(element => element.scrollIntoView({ block: 'end', behavior: 'instant' }));
-  await expect(count).toHaveText('294');
+  await expect(count).toHaveText('271');
   await expect.poll(() => hash(canvas)).not.toBe(opened);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
 });

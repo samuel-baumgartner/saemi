@@ -13,7 +13,10 @@ export default function ContactSection() {
             <a href="https://github.com/samuel-baumgartner" target="_blank" rel="noopener noreferrer" className="portfolio-button">GitHub <ArrowUpRight size={16} aria-hidden="true" /></a>
           </div>
         </div>
-        <img src="/robot/wave.webp" alt="The spherical robot waving with one arm" width={720} height={720} loading="lazy" />
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcSet="/robot/wave-dark.webp" />
+          <img src="/robot/wave.webp" alt="The spherical robot waving with one arm" width={720} height={720} loading="lazy" />
+        </picture>
       </div>
       {/* Laid out like the title block of a technical drawing. */}
       <footer className="portfolio-container title-block">

@@ -14,7 +14,7 @@ export default function SkillsSection({ skills }: { skills: Skill[] }) {
               <h3>{skill.category}</h3>
               <div>
                 <p className="skill-tools">{skill.tools}</p>
-                <p>{skill.description}</p>
+                <p className="skill-text">{skill.description}</p>
               </div>
               {skill.project && <Link href={`/projects/${skill.project}`} prefetch={false}>{projectSummaries[skill.project].shortTitle} <ArrowRight size={15} aria-hidden="true" /></Link>}
             </li>

@@ -83,7 +83,7 @@ export const projects: Project[] = [
                 In the first version, a copper rod connects the inner frame firmly to the outer ball shell, so the mechanism can transfer its motion to the ball.
           </p>
               <p className="text-gray-700 leading-relaxed text-base mt-4">
-                I am now designing the second version: a Ø 220 mm clear shell with two arms that sit on the axle. The design currently has 294 parts, and 98 pieces to print.
+                I am now designing the second version: a Ø 220 mm clear shell with two arms that sit on the axle. The current CAD model has 271 parts.
               </p>
             </div>,
           'from-blue-500 to-purple-500',

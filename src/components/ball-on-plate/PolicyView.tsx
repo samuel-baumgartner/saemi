@@ -19,7 +19,7 @@ const Connections = memo(function Connections({ mobile }: { mobile: boolean }) {
     {nodes.slice(0, -1).flatMap((layer, l) => layer.flatMap((a, i) => nodes[l + 1].map((b, j) =>
       <line key={`${l}-${i}-${j}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor" opacity=".10" />)))}
     {nodes.slice(1, 3).flatMap((layer, l) => layer.map((n, i) =>
-      <circle key={`${l}-${i}`} cx={n.x} cy={n.y} r="3" fill="#eff6ff" stroke="currentColor" strokeOpacity=".45" />))}
+      <circle key={`${l}-${i}`} cx={n.x} cy={n.y} r="3" fill="var(--node)" stroke="currentColor" strokeOpacity=".45" />))}
   </g>;
 });
 export default function PolicyView({ sample, mobile }: { sample: PolicySample; mobile: boolean }) {
@@ -49,7 +49,7 @@ export default function PolicyView({ sample, mobile }: { sample: PolicySample; m
         {inputs.map(([label, value], i) => {
           const n = nodes[0][i];
           return <g key={label} aria-label={`${label}: ${value}`}>
-            <circle cx={n.x} cy={n.y} r="4" fill="#eff6ff" stroke="currentColor" />
+            <circle cx={n.x} cy={n.y} r="4" fill="var(--node)" stroke="currentColor" />
             <text x="0" y={n.y + (mobile ? -5 : 4)} className="bop-graph-label">{label}</text>
             <text x={n.x - 12} y={n.y + (mobile ? 8 : 4)} textAnchor="end" className="bop-graph-value">{value}</text>
           </g>;
@@ -57,7 +57,7 @@ export default function PolicyView({ sample, mobile }: { sample: PolicySample; m
         {sample.command.map((radians, i) => {
           const n = nodes[3][i], angle = degrees(radians);
           return <g key={i} role="meter" aria-label={`Commanded ${i === 0 ? 'X' : 'Y'} tilt`} aria-valuemin={-10} aria-valuemax={10} aria-valuenow={Number(angle.toFixed(1))} aria-valuetext={`${angle.toFixed(1)} degrees`}>
-            <circle cx={n.x} cy={n.y} r="5" fill="#2563eb" />
+            <circle cx={n.x} cy={n.y} r="5" fill="var(--accent)" />
             <text x={n.x + 12} y={n.y - 7} className="bop-graph-label">{i === 0 ? 'X' : 'Y'} axis</text>
             <text x={n.x + 12} y={n.y + 12} className="bop-graph-output">{format(angle, '°')}</text>
           </g>;

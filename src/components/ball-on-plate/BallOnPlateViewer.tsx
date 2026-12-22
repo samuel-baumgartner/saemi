@@ -71,7 +71,7 @@ export default function BallOnPlateViewer({ eager = false }: { eager?: boolean }
 
   return <section className="bop-viewer" aria-label="Interactive Ball-on-Plate simulation" ref={host}>
     <div className="bop-stage">
-      <Image src="/models/ball-on-plate/card.png" alt="The real Ball-on-Plate CAD assembly, viewed from above at an angle" fill priority sizes="(max-width: 880px) 100vw, 880px" className="bop-poster" unoptimized />
+      {(!ready || failed) && <Image src="/models/ball-on-plate/card-transparent.png" alt="The real Ball-on-Plate CAD assembly, viewed from above at an angle" fill priority sizes="(max-width: 880px) 100vw, 880px" className="bop-poster" />}
       <div className="bop-heading"><span>Interactive CAD</span><span>SAC replay</span></div>
       {enabled && !failed && <SceneBoundary onError={() => setFailed(true)}>
         <Scene

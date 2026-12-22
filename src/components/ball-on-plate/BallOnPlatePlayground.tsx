@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Image from "next/image";
 import { Component, useEffect, useRef, useState, type ReactNode } from "react";
 import { Box, RotateCcw } from "lucide-react";
 
@@ -82,6 +83,7 @@ export default function BallOnPlatePlayground() {
           setTiltY(0);
         }}
       >
+        {!ready && <Image src="/models/ball-on-plate/card-transparent.png" alt="" fill sizes="(max-width: 880px) 100vw, 880px" className="bop-poster" />}
         {enabled && !failed && (
           <SceneBoundary onError={() => setFailed(true)}>
             <Scene

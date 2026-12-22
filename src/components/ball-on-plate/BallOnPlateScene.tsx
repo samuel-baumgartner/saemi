@@ -232,8 +232,8 @@ export default function BallOnPlateScene(props: Props) {
   if (!assets) return null;
   return <div className="bop-canvas"><Canvas frameloop="demand" dpr={props.mobile ? 1 : [1, 1.5]}
     camera={{ position: assets.config.camera, fov: 38, near: 0.01, far: 20 }}
-    gl={{ antialias: true, alpha: false, powerPreference: 'low-power' }}
-    onCreated={({ gl }) => { gl.setClearColor('#f1f5f9'); gl.toneMapping = THREE.ACESFilmicToneMapping; }}
+    gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
+    onCreated={({ gl }) => { gl.setClearColor('#f1f5f9', 0); gl.toneMapping = THREE.ACESFilmicToneMapping; }}
     fallback={<p>3D is unavailable in this browser.</p>}>
       <World assets={assets} {...props} />
     </Canvas></div>;

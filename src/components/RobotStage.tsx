@@ -5,11 +5,14 @@ import build from "@/data/robot-build.json";
 import { callouts, robotStages } from "@/data/robotStages";
 
 const LAST = build.frames - 1;
-const CONCURRENCY = 6;
-// Compressed frames all stay in memory (a few MB); only this many are kept decoded.
-const DECODED_LIMIT = 26;
+const CONCURRENCY = 8;
+const PHONE = "(max-width: 820px)";
+// Share of the screen that the pinned robot covers on phones; matches .robot-stage in globals.css.
+const PHONE_STAGE = 0.46;
+// Time constant of the glide towards the scroll position. Long enough to hide wheel steps.
+const GLIDE_MS = 110;
 
-const frameUrl = (size: number, frame: number) => `/robot/build-${size}/${String(frame).padStart(3, "0")}.webp`;
+const frameUrl = (size: number, frame: number, dark = false) => `/robot/build-${size}${dark ? "-dark" : ""}/${String(frame).padStart(3, "0")}.webp`;
 
 /** Coarse frames first, so an early scroll already has something close to show. */
 function loadOrder() {
@@ -29,7 +32,11 @@ export default function RobotStage() {
     const ctx = canvas?.getContext("2d");
     if (!stage || !canvas || !ctx) return;
 
-    const size = window.innerWidth <= 820 ? 720 : 1200;
+    const phoneQuery = window.matchMedia(PHONE);
+    const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const size = phoneQuery.matches ? 720 : 1080;
+    // Decoded frames are large (2 or 5 MB each), so only a window around the current one is kept.
+    const reach = phoneQuery.matches ? 14 : 10;
     canvas.width = canvas.height = size;
 
     const labels = [...stage.querySelectorAll<HTMLElement>("[data-callout]")];
@@ -39,16 +46,19 @@ export default function RobotStage() {
     const bar = stage.querySelector<HTMLElement>("[data-bar]")!;
     const sections = [...document.querySelectorAll<HTMLElement>("[data-build-step]")];
 
-    const blobs: (Blob | undefined)[] = [];
+    let blobs: (Blob | undefined)[] = [];
     const decoded = new Map<number, ImageBitmap>();
     const decoding = new Set<number>();
-    const abort = new AbortController();
+    let abort = new AbortController();
     let disposed = false;
     let raf: number | undefined;
+    let lastTime = 0;
     let centres: number[] = [];
+    let readingLine = 0;
     let frameLeft = 0;
     let frameSide = 1;
     let current = 0;
+    let direction = 1;
     let painted = -1;
     let annotated = -1;
     let activeStage = -1;
@@ -58,6 +68,9 @@ export default function RobotStage() {
       frameLeft = frameBox.left;
       frameSide = frameBox.width;
       annotated = -1;
+      // Derived from the stage height (svh), because innerHeight jumps when a phone hides its address bar.
+      const height = stage!.offsetHeight;
+      readingLine = phoneQuery.matches ? height + (height / PHONE_STAGE - height) * 0.5 : height * 0.5;
       centres = sections.map(section => {
         const box = section.getBoundingClientRect();
         return box.top + window.scrollY + box.height / 2;
@@ -67,37 +80,38 @@ export default function RobotStage() {
 
     function target() {
       if (!centres.length) return { frame: 0, stage: 0 };
-      // On phones the stage covers the top of the screen, so text is read lower down.
-      const line = window.scrollY + window.innerHeight * (window.innerWidth <= 820 ? 0.74 : 0.5);
+      const line = window.scrollY + readingLine;
       let nearest = 0;
       centres.forEach((centre, index) => { if (Math.abs(centre - line) < Math.abs(centres[nearest] - line)) nearest = index; });
       let position: number = robotStages[robotStages.length - 1].at;
-      if (line <= centres[0]) position = 0;
+      // The first step is centred before any scrolling, so the build starts at the top of the page.
+      const first = Math.max(centres[0], readingLine);
+      if (line <= first) position = 0;
       else for (let i = 1; i < centres.length; i++) {
         if (line <= centres[i]) {
-          const t = (line - centres[i - 1]) / (centres[i] - centres[i - 1]);
+          const from = i === 1 ? first : centres[i - 1];
+          const t = (line - from) / (centres[i] - from);
           position = robotStages[i - 1].at + t * (robotStages[i].at - robotStages[i - 1].at);
           break;
         }
       }
-      return { frame: position * LAST, stage: nearest };
+      return { frame: Math.round(position * LAST), stage: nearest };
     }
 
     function decode(frame: number) {
       const blob = blobs[frame];
       if (!blob || decoded.has(frame) || decoding.has(frame)) return;
+      const { signal } = abort;
       decoding.add(frame);
       createImageBitmap(blob).then(bitmap => {
+        if (disposed || signal.aborted) return bitmap.close();
         decoding.delete(frame);
-        if (disposed) return bitmap.close();
         decoded.set(frame, bitmap);
-        if (decoded.size > DECODED_LIMIT) {
-          const furthest = [...decoded.keys()].sort((a, b) => Math.abs(b - current) - Math.abs(a - current))[0];
-          decoded.get(furthest)?.close();
-          decoded.delete(furthest);
+        for (const [key, old] of decoded) {
+          if (Math.abs(key - current) > reach + 4 && key !== painted) { old.close(); decoded.delete(key); }
         }
         schedule();
-      }).catch(() => { decoding.delete(frame); blobs[frame] = undefined; });
+      }).catch(() => { if (!signal.aborted) { decoding.delete(frame); blobs[frame] = undefined; } });
     }
 
     function nearestWith(frame: number, has: (index: number) => boolean) {
@@ -108,19 +122,48 @@ export default function RobotStage() {
       return -1;
     }
 
-    function annotate(frame: number, activeIndex: number) {
-      if (frame !== annotated) {
-        annotated = frame;
+    function paint() {
+      const before = Math.floor(current);
+      const mix = current - before;
+      if (decoded.has(before) && (mix === 0 || decoded.has(before + 1))) {
+        if (painted === current) return;
+        // Blend the two neighbouring frames, so slow scrolling moves smoothly between them.
+        ctx!.globalAlpha = 1;
+        ctx!.drawImage(decoded.get(before)!, 0, 0, size, size);
+        if (mix > 0) {
+          ctx!.globalAlpha = mix;
+          ctx!.drawImage(decoded.get(before + 1)!, 0, 0, size, size);
+        }
+        painted = current;
+      } else {
+        const shown = nearestWith(Math.round(current), index => decoded.has(index));
+        // A stand-in frame is only worth showing when it is closer than the picture on screen.
+        if (shown < 0 || painted >= 0 && Math.abs(shown - current) >= Math.abs(painted - current)) return;
+        ctx!.globalAlpha = 1;
+        ctx!.drawImage(decoded.get(shown)!, 0, 0, size, size);
+        painted = shown;
+      }
+      stage!.classList.add("is-live");
+    }
+
+    function annotate(activeIndex: number) {
+      if (current !== annotated) {
+        annotated = current;
+        const frame = Math.round(current);
+        const before = Math.floor(current);
+        const after = Math.min(LAST, before + 1);
+        const mix = current - before;
+        const phone = phoneQuery.matches;
         callouts.forEach((item, index) => {
-          const [x, y] = build.anchors[item.part as keyof typeof build.anchors][frame];
           const on = frame >= item.from && frame <= item.to;
           labels[index].classList.toggle("is-on", on);
           lines[index].classList.toggle("is-on", on);
           if (!on) return;
+          const track = build.anchors[item.part as keyof typeof build.anchors];
+          const [x, y] = [0, 1].map(axis => track[before][axis] + (track[after][axis] - track[before][axis]) * mix);
           const [ax, ay, ly] = [x * 100, y * 100, y * 100 + item.dy];
           let lx = ax + item.dx;
           // Phones have no room beside the frame: turn labels near the edges inwards.
-          const phone = window.innerWidth <= 820;
           const left = phone ? lx > 60 : item.dx < 0;
           if (phone) lx = Math.max(3, Math.min(97, lx));
           else if (!left) {
@@ -145,26 +188,26 @@ export default function RobotStage() {
       }
     }
 
-    function tick() {
+    function tick(time: number) {
       raf = undefined;
       if (disposed) return;
+      const elapsed = lastTime ? Math.min(50, time - lastTime) : 16;
       const goal = target();
       const gap = goal.frame - current;
-      // A short ease keeps wheel steps smooth without lagging behind the text.
-      current = Math.abs(gap) < 0.15 ? goal.frame : current + gap * 0.2;
-      const frame = Math.max(0, Math.min(LAST, Math.round(current)));
-      for (const offset of [0, 1, -1, 2, -2, 3, -3, 4]) decode(frame + offset);
+      if (gap) direction = Math.sign(gap);
+      // Based on time, not on frames drawn, so 60 Hz and 120 Hz screens move alike.
+      current = Math.abs(gap) < 0.04 ? goal.frame : current + gap * (1 - Math.exp(-elapsed / GLIDE_MS));
+      current = Math.max(0, Math.min(LAST, current));
+      const frame = Math.round(current);
+      for (let offset = 0; offset <= reach; offset++) {
+        decode(frame + offset * direction);
+        if (offset <= 3) decode(frame - offset * direction);
+      }
       const loaded = nearestWith(frame, index => !!blobs[index]);
       if (loaded >= 0) decode(loaded);
-      const shown = nearestWith(frame, index => decoded.has(index));
-      if (shown >= 0 && shown !== painted) {
-        ctx!.clearRect(0, 0, size, size);
-        ctx!.drawImage(decoded.get(shown)!, 0, 0, size, size);
-        painted = shown;
-        stage!.classList.add("is-live");
-      }
-      annotate(frame, goal.stage);
-      if (Math.abs(goal.frame - current) > 0.01) schedule();
+      paint();
+      annotate(goal.stage);
+      if (goal.frame !== current) { lastTime = time; schedule(); } else lastTime = 0;
     }
 
     function schedule() {
@@ -172,22 +215,41 @@ export default function RobotStage() {
     }
 
     async function load() {
+      const { signal } = abort;
+      const dark = darkQuery.matches;
+      const store = blobs;
       const queue = loadOrder();
       await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-        while (!disposed && queue.length) {
-          const frame = queue.shift()!;
+        while (!signal.aborted && queue.length) {
+          // Frames around the current position come first; the rest fills in behind.
+          const near = queue.findIndex(frame => Math.abs(frame - current) <= 8);
+          const frame = queue.splice(Math.max(0, near), 1)[0];
           try {
-            const response = await fetch(frameUrl(size, frame), { signal: abort.signal });
-            if (response.ok) { blobs[frame] = await response.blob(); schedule(); }
+            const response = await fetch(frameUrl(size, frame, dark), { signal });
+            if (response.ok) { store[frame] = await response.blob(); schedule(); }
           } catch { /* A missing frame falls back to its nearest neighbour. */ }
         }
       }));
     }
 
+    function reload() {
+      abort.abort();
+      abort = new AbortController();
+      blobs = [];
+      decoded.forEach(bitmap => bitmap.close());
+      decoded.clear();
+      decoding.clear();
+      painted = -1;
+      stage!.classList.remove("is-live");
+      void load();
+    }
+
     const observer = new ResizeObserver(measure);
     sections.forEach(section => observer.observe(section));
+    observer.observe(stage);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", measure);
+    darkQuery.addEventListener("change", reload);
     measure();
     void load();
 
@@ -198,6 +260,7 @@ export default function RobotStage() {
       observer.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", measure);
+      darkQuery.removeEventListener("change", reload);
       decoded.forEach(bitmap => bitmap.close());
     };
   }, []);
@@ -205,8 +268,13 @@ export default function RobotStage() {
   return (
     <div ref={root} className="robot-stage" id="robot">
       <div className="robot-frame">
-        <img className="robot-poster" src={frameUrl(1200, 0)} srcSet={`${frameUrl(720, 0)} 720w, ${frameUrl(1200, 0)} 1200w`} sizes="(max-width: 820px) 720px, 1200px" width={1200} height={1200} alt="Render of a spherical robot: a clear ball full of motors and gears, resting on two white jointed arms" fetchPriority="high" />
-        <canvas ref={canvasRef} width={1200} height={1200} aria-hidden="true" />
+        <picture>
+          <source media={`(prefers-color-scheme: dark) and ${PHONE}`} srcSet={frameUrl(720, 0, true)} />
+          <source media="(prefers-color-scheme: dark)" srcSet={frameUrl(1080, 0, true)} />
+          <source media={PHONE} srcSet={frameUrl(720, 0)} />
+          <img className="robot-poster" src={frameUrl(1080, 0)} width={1080} height={1080} alt="Render of a spherical robot: a clear ball full of motors and gears, resting on two white jointed arms" fetchPriority="high" />
+        </picture>
+        <canvas ref={canvasRef} width={1080} height={1080} aria-hidden="true" />
         <svg className="robot-lines" viewBox="0 0 100 100" aria-hidden="true">
           {callouts.map((item, index) => (
             <g key={index} data-line className={item.minor ? " is-minor" : undefined}><path /><circle r=".55" /></g>

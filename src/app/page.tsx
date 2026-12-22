@@ -1,6 +1,9 @@
 import Portfolio from '@/components/Portfolio';
 import StructuredData from '@/components/StructuredData';
 import { absoluteUrl, pageMetadata, site } from '@/lib/seo';
+import { publicViewport } from '@/lib/viewport';
+
+export const viewport = publicViewport;
 
 export const metadata = {
   ...pageMetadata({ title: site.title, description: site.description, path: '/' }),

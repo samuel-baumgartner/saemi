@@ -10,11 +10,11 @@ export default function ProjectsSection() {
         <h2 id="projects-title">Projects</h2>
       </div>
       <div className="portfolio-container feature-grid">
-        <FeatureCard id="remote-ball" kind="Personal project, in development">
-          <TurntableImage alt="The spherical robot with its two white arms" />
-        </FeatureCard>
         <FeatureCard id="ball-on-plate" kind="ETH project">
           <Image src="/models/ball-on-plate/card-transparent.png" alt="CAD render of the ball-on-a-plate machine" width={900} height={700} sizes="(max-width: 820px) 90vw, 480px" className="plate-image" />
+        </FeatureCard>
+        <FeatureCard id="remote-ball" kind="Personal project, in development">
+          <TurntableImage alt="The spherical robot with its two white arms" />
         </FeatureCard>
       </div>
       <ProvinciaShowcase />

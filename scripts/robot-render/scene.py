@@ -3,8 +3,7 @@
   blender -b --factory-startup -P scene.py -- --glb all_bodies.glb --out DIR \
       --shot build|wave|turn --res 1200 --samples 48 [--frames 0,40,80]
 
-The source is the `all_bodies.glb` that the CAD clearance gate exports next to a
-ball-android-*.cached.sc file. CAD axes: X = axle, -Y = front, Z = up, in mm.
+The source is a GLB of the CAD bodies (one node per body, CAD names) from ball-v7. CAD axes: X = axle, -Y = front, Z = up, in mm.
 """
 import argparse, json, math, os, re, sys
 import bpy
@@ -17,12 +16,13 @@ a.add_argument('--glb', required=True); a.add_argument('--out', required=True)
 a.add_argument('--shot', default='build'); a.add_argument('--res', type=int, default=1200)
 a.add_argument('--samples', type=int, default=48); a.add_argument('--frames', default='')
 a.add_argument('--part', default='0/1'); a.add_argument('--threads', type=int, default=0)
+a.add_argument('--noise', type=float, default=.02)
 a.add_argument('--anchors-only', action='store_true')
 a.add_argument('--export-glb', default='')
 args = a.parse_args(sys.argv[sys.argv.index('--') + 1:])
 os.makedirs(args.out, exist_ok=True)
 
-N = {'build': 132, 'wave': 36, 'turn': 24}[args.shot]
+N = {'build': 264, 'wave': 72, 'turn': 48}[args.shot]
 MM = 0.01
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -194,7 +194,9 @@ def group(n, o):
     if n.startswith('AG_'):
         if re.match(r'AG_(Shaft_pitch|Pin_pitch103|Tube_hand|Pin_hand_|Bush_tube|Stub_shoulder|Bush_stub|Pin_stub)', n): return 'shafts', s
         return 'arm', s
-    if n.startswith('InstalledPiece'): return 'shell', s
+    if n.startswith('InstalledPiece') or re.match(r'M3\w*_shell_\d', n): return 'shell', s
+    if '_switch_' in n: return 'frame', 0
+    if re.match(r'M3_insert_(bridge|front_tab|pillar)', n): return 'bulk', s
     if n.startswith('EL_'): return 'elec', 0
     if re.match(r'(WS_|Carriage|Coin|Top_strap|End_stop_actuator|Cable_clip|M3x8_strap|M3_insert_(strap|roller)|M3x10_set|Roller|M2)', n): return 'carriage', 0
     if n.startswith(('Main_', 'M3x6_bh_main', 'Bearing_MR105', 'M3x10_bh_bracket')): return 'main', 1
@@ -321,7 +323,7 @@ w.node_tree.nodes['Background'].inputs[0].default_value = (.80, .83, .86, 1); w.
 r = scene.render; r.engine = 'CYCLES'; r.resolution_x = r.resolution_y = args.res; r.film_transparent = True
 if args.threads: r.threads_mode = 'FIXED'; r.threads = args.threads
 r.use_persistent_data = True; r.image_settings.file_format = 'PNG'; r.image_settings.color_mode = 'RGBA'; r.image_settings.compression = 30
-c = scene.cycles; c.device = 'CPU'; c.samples = args.samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .02
+c = scene.cycles; c.device = 'CPU'; c.samples = args.samples; c.use_adaptive_sampling = True; c.adaptive_threshold = args.noise
 c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.max_bounces = 8; c.transparent_max_bounces = 24; c.caustics_reflective = c.caustics_refractive = False
 c.sample_clamp_indirect = 4
 scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - High Contrast'; scene.view_settings.exposure = .38
@@ -330,7 +332,7 @@ scene.view_settings.view_transform = 'AgX'; scene.view_settings.look = 'AgX - Hi
 ANCHOR = {'shell': 'Shell_R_R110', 'arm': 'AG_Shoulder_lid_R', 'armL': 'AG_Forearm_L', 'controller': 'EL_esp_can', 'drivers': 'EL_drv_pcb0',
           'battery': 'EL_cell1', 'coins': 'Coins_R', 'carriage': 'Carriage_frame', 'rack': 'Rail_plate_rear_rack', 'main': 'Main_motor_39mm',
           'motors': 'Shoulder_R_motor_34mm', 'pinion': 'Main_pinion_13T_m2', 'gear': 'Shoulder_gear_109T_R', 'gearL': 'Shoulder_gear_109T_L', 'axle': 'AG_Stub_shoulder_L', 'elbow': 'AG_SGear_elbow_L',
-          'frame': 'Upper_frame_rail_R', 'ws': 'WS_motor_34mm'}
+          'ws': 'WS_motor_34mm'}
 mid = {k: sum(bounds(parts[n]), Vector()) / 2 for k, n in ANCHOR.items()}
 # The battery hides the middle of the driver boards, so point at the corner that shows.
 lo, hi = bounds(parts['EL_drv_pcb0']); mid['drivers'] = Vector((lo.x + .04, lo.y, lo.z + .04))
