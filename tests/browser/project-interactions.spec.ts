@@ -198,13 +198,14 @@ test('plate responds to pointer input, ball moves, and recenter resets it', asyn
   await canvas.screenshot({ path: info.outputPath('ball-recentered.png') });
 });
 
-test('robot build follows the text and stays inside the page', async ({ page }) => {
+test('robot build follows the text and stays inside the page', async ({ page, isMobile }) => {
   await page.goto('/');
   const stage = page.locator('.robot-stage');
   const count = stage.locator('[data-count]');
   await expect(stage).toHaveClass(/is-live/);
   await expect(count).toHaveText('271');
-  await page.locator('#about').evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  // On phones the text is read below the pinned robot, so the step sits lower on the screen.
+  await page.locator('#about').evaluate((element, block) => element.scrollIntoView({ block, behavior: 'instant' }), isMobile ? 'end' as const : 'center' as const);
   await expect(count).toHaveText('23');
   await expect(stage.locator('.robot-label.is-on').first()).toBeAttached();
   // Every step leads to a different picture, and the robot is whole again at the end.

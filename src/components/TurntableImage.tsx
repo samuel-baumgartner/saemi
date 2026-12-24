@@ -18,37 +18,44 @@ export default function TurntableImage({ alt }: { alt: string }) {
     const ctx = canvas?.getContext("2d");
     if (!element || !card || !canvas || !ctx) return;
     const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    let sheet: HTMLImageElement | undefined;
-    let ready = false;
-    let disposed = false;
+    let sheet: ImageBitmap | undefined;
+    let request: AbortController | undefined;
     let raf: number | undefined;
     let lastTime = 0;
     let goal = (FRAMES - 1) / 2;
     let current = goal;
 
-    function start() {
-      if (sheet) return;
-      const image = sheet = new window.Image();
-      image.src = `/robot/turntable${darkQuery.matches ? "-dark" : ""}.webp`;
-      image.decode().then(() => {
-        if (disposed || sheet !== image) return;
-        ready = true;
+    async function start() {
+      if (request) return;
+      const { signal } = request = new AbortController();
+      try {
+        const response = await fetch(`/robot/turntable${darkQuery.matches ? "-dark" : ""}.webp`, { signal });
+        if (!response.ok) return;
+        // Decoded in the background; an <img> drawn to a canvas would block scrolling for about 100 ms.
+        const bitmap = await createImageBitmap(await response.blob());
+        if (signal.aborted) return bitmap.close();
+        sheet = bitmap;
         draw();
         element!.classList.add("is-turning");
-      }).catch(() => { /* The still picture stays. */ });
+      } catch { /* The still picture stays. */ }
+    }
+    function stop() {
+      request?.abort();
+      request = undefined;
+      sheet?.close();
+      sheet = undefined;
+      element!.classList.remove("is-turning");
     }
     function restart() {
-      sheet = undefined;
-      ready = false;
-      element!.classList.remove("is-turning");
-      start();
+      stop();
+      void start();
     }
     function cell(frame: number, alpha: number) {
       ctx!.globalAlpha = alpha;
       ctx!.drawImage(sheet!, frame % COLUMNS * CELL, Math.floor(frame / COLUMNS) * CELL, CELL, CELL, 0, 0, CELL, CELL);
     }
     function draw() {
-      if (!ready) return;
+      if (!sheet) return;
       const before = Math.floor(current);
       cell(before, 1);
       if (current > before) cell(before + 1, current - before);
@@ -67,13 +74,13 @@ export default function TurntableImage({ alt }: { alt: string }) {
     }
     function onPointer(event: PointerEvent) {
       const box = card!.getBoundingClientRect();
-      start();
+      void start();
       show(1 - (event.clientX - box.left) / box.width);
     }
     function onScroll() {
       const box = element!.getBoundingClientRect();
       if (box.bottom < -200 || box.top > window.innerHeight + 200) return;
-      start();
+      void start();
       show((box.top + box.height) / (window.innerHeight + box.height));
     }
 
@@ -82,12 +89,11 @@ export default function TurntableImage({ alt }: { alt: string }) {
     else window.addEventListener("scroll", onScroll, { passive: true });
     darkQuery.addEventListener("change", restart);
     return () => {
-      disposed = true;
+      stop();
       if (raf !== undefined) cancelAnimationFrame(raf);
       card.removeEventListener("pointermove", onPointer);
       window.removeEventListener("scroll", onScroll);
       darkQuery.removeEventListener("change", restart);
-      element.classList.remove("is-turning");
     };
   }, []);
 
