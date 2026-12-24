@@ -9,12 +9,12 @@ const CONCURRENCY = 8;
 const PHONE = "(max-width: 820px)";
 // Share of the screen that the pinned robot covers on phones; matches .robot-stage in globals.css.
 const PHONE_STAGE = 0.46;
-// Stiffness of the glide towards the scroll position (1/s). Soft enough to hide wheel steps.
-const STIFFNESS = 18;
-// Fastest playback in frames per second. A hard flick plays as a quick film instead of skipping ahead.
-const MAX_SPEED = 240;
-// Above this speed the part labels are hidden, because they would only flicker.
-const LABEL_SPEED = 70;
+// The robot sits on the scroll position. This tiny time constant only rounds off single wheel steps.
+const SMOOTH_MS = 22;
+// Frames per second at which the small pictures take over and the part labels hide, and at which
+// both return. The gap between the two keeps the picture from flickering at a medium speed.
+const FAST = 150;
+const CALM = 70;
 // Frames up to this far apart may be blended into one picture.
 const MAX_SPAN = 4;
 const DECODERS = 6;
@@ -42,7 +42,9 @@ export default function RobotStage() {
     const phoneQuery = window.matchMedia(PHONE);
     const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const size = phoneQuery.matches ? 720 : 1080;
-    // Decoded frames are large (2 or 5 MB each), so only a window around the current one is kept.
+    // A small copy of every second frame stays decoded, so any scroll speed has its picture at once.
+    const smallSize = size / 2;
+    // Sharp decoded frames are large (2 or 5 MB each), so only a window around the current one is kept.
     const ahead = phoneQuery.matches ? 20 : 16;
     const behind = 5;
     canvas.width = canvas.height = size;
@@ -57,6 +59,9 @@ export default function RobotStage() {
     let blobs: (Blob | undefined)[] = [];
     const decoded = new Map<number, ImageBitmap>();
     const decoding = new Set<number>();
+    const small = new Map<number, ImageBitmap>();
+    let smallQueue: number[] = [];
+    let smallBusy = 0;
     let abort = new AbortController();
     let disposed = false;
     let raf: number | undefined;
@@ -67,6 +72,7 @@ export default function RobotStage() {
     let frameSide = 1;
     let current = 0;
     let speed = 0;
+    let fast = false;
     let direction = 1;
     let paintedPair = "";
     let annotated = -1;
@@ -133,55 +139,56 @@ export default function RobotStage() {
       return -1;
     }
 
-    /** The closest available frames on both sides of a position. */
-    function around(position: number, has: (index: number) => boolean) {
-      let low = Math.floor(position);
-      let high = Math.ceil(position);
-      while (low >= 0 && !has(low)) low--;
-      while (high <= LAST && !has(high)) high++;
-      return [low, high];
+    /** Works through the small copies as their files arrive. */
+    function decodeSmall() {
+      while (smallBusy < 3 && smallQueue.length) {
+        const frame = smallQueue.shift()!;
+        const { signal } = abort;
+        smallBusy++;
+        createImageBitmap(blobs[frame]!, { resizeWidth: smallSize, resizeHeight: smallSize, resizeQuality: "medium" }).then(bitmap => {
+          // A browser that ignores the resize would fill the memory with full pictures.
+          if (disposed || signal.aborted || bitmap.width > smallSize) return bitmap.close();
+          small.set(frame, bitmap);
+          schedule();
+        }).catch(() => { /* Its neighbours stand in. */ }).finally(() => { smallBusy--; if (!disposed) decodeSmall(); });
+      }
     }
 
-    const isDecoded = (index: number) => decoded.has(index);
-    const isLoaded = (index: number) => !!blobs[index];
-
-    function ready(position: number) {
-      const [low, high] = around(position, isDecoded);
-      if (low >= 0 && high <= LAST && high - low <= MAX_SPAN) return true;
-      // While the page is still loading, make do with the frames that have arrived.
-      return around(position, isLoaded).every(index => index < 0 || index > LAST || decoded.has(index));
-    }
-
-    /** Decodes what the coming moments need: every second frame when moving fast, then the rest. */
-    function prepare(next: number) {
-      around(next, isLoaded).forEach(decode);
-      const step = Math.abs(speed) > 90 ? 2 : 1;
-      const base = Math.round(next / step) * step;
-      for (let offset = 0; offset <= ahead; offset += step) decode(base + offset * direction);
-      if (step === 1) for (let offset = 1; offset <= behind; offset++) decode(base - offset * direction);
+    /** The pictures around a position: one frame, or two close neighbours to blend. */
+    function pick(from: Map<number, ImageBitmap>, span: number) {
+      let low = Math.floor(current);
+      let high = Math.ceil(current);
+      while (!from.has(low) && high - low < span && low > 0) low--;
+      while (!from.has(high) && high - low < span && high < LAST) high++;
+      const [a, b] = [from.get(low), from.get(high)];
+      return a && b ? { a, b, mix: high > low ? (current - low) / (high - low) : 0, key: `${from === small} ${low} ${high}` } : undefined;
     }
 
     function paint() {
-      const [low, high] = around(current, isDecoded);
-      const blend = low >= 0 && high <= LAST && high - low <= MAX_SPAN;
-      const shown = blend ? low : nearestWith(Math.round(current), isDecoded);
-      if (shown < 0) return;
-      const mix = blend && high > low ? (current - low) / (high - low) : 0;
-      const pair = `${shown} ${high} ${mix}`;
+      const sharp = fast ? undefined : pick(decoded, 1);
+      if (!sharp && Math.abs(speed) > CALM) fast = true;
+      let shown = sharp ?? pick(small, MAX_SPAN);
+      if (!shown) {
+        // Still loading: the closest picture there is.
+        const frame = nearestWith(Math.round(current), index => decoded.has(index) || small.has(index));
+        const image = decoded.get(frame) ?? small.get(frame);
+        if (!image) return;
+        shown = { a: image, b: image, mix: 0, key: `${decoded.has(frame)} ${frame}` };
+      }
+      const pair = `${shown.key} ${shown.mix}`;
       if (pair === paintedPair) return;
       paintedPair = pair;
-      // Blend the two neighbouring frames, so the picture moves smoothly between them.
       ctx!.globalAlpha = 1;
-      ctx!.drawImage(decoded.get(shown)!, 0, 0, size, size);
-      if (mix > 0) {
-        ctx!.globalAlpha = mix;
-        ctx!.drawImage(decoded.get(high)!, 0, 0, size, size);
+      ctx!.drawImage(shown.a, 0, 0, size, size);
+      if (shown.mix > 0) {
+        ctx!.globalAlpha = shown.mix;
+        ctx!.drawImage(shown.b, 0, 0, size, size);
       }
       stage!.classList.add("is-live");
     }
 
     function annotate(activeIndex: number) {
-      const labelsOn = Math.abs(speed) < LABEL_SPEED;
+      const labelsOn = !fast;
       if (current !== annotated || labelsOn !== labelled) {
         annotated = current;
         labelled = labelsOn;
@@ -227,21 +234,26 @@ export default function RobotStage() {
     function tick(time: number) {
       raf = undefined;
       if (disposed) return;
-      const elapsed = (lastTime ? Math.min(34, time - lastTime) : 16) / 1000;
+      const elapsed = lastTime ? Math.min(100, time - lastTime) : 16;
       const goal = target();
-      // A critically damped spring: starts and stops softly, moves alike on 60 Hz and 120 Hz screens,
-      // and never exceeds MAX_SPEED because the distance it can see is limited.
-      const sight = 2 * MAX_SPEED / STIFFNESS;
-      const gap = Math.max(-sight, Math.min(sight, current - goal.frame));
-      const pull = (speed + STIFFNESS * gap) * elapsed;
-      const decay = Math.exp(-STIFFNESS * elapsed);
-      speed = (speed - STIFFNESS * pull) * decay;
-      let next = Math.max(0, Math.min(LAST, current - gap + (gap + pull) * decay));
-      if (Math.abs(next - goal.frame) < 0.04 && Math.abs(speed) < 2) { next = goal.frame; speed = 0; }
-      if (next !== current) direction = Math.sign(next - current);
-      prepare(next);
-      // Wait a moment for a picture that is still being decoded instead of skipping over it.
-      if (ready(next)) current = next;
+      const gap = goal.frame - current;
+      const next = Math.abs(gap) < 0.3 ? goal.frame : current + gap * (1 - Math.exp(-elapsed / SMOOTH_MS));
+      speed = (next - current) / elapsed * 1000;
+      if (gap) direction = Math.sign(gap);
+      current = next;
+      fast = Math.abs(speed) > (fast ? CALM : FAST);
+      // Sharp pictures are only decoded where they can be seen: near the place where the scroll ends.
+      if (!fast || !small.size) {
+        const frame = Math.round(current);
+        decode(Math.floor(current));
+        decode(Math.ceil(current));
+        for (let offset = 1; offset <= ahead; offset++) {
+          decode(frame + offset * direction);
+          if (offset <= behind) decode(frame - offset * direction);
+        }
+        const loaded = nearestWith(frame, index => !!blobs[index]);
+        if (loaded >= 0) decode(loaded);
+      }
       paint();
       annotate(goal.stage);
       if (goal.frame !== current || speed) { lastTime = time; schedule(); } else lastTime = 0;
@@ -263,7 +275,11 @@ export default function RobotStage() {
           const frame = queue.splice(Math.max(0, near), 1)[0];
           try {
             const response = await fetch(frameUrl(size, frame, dark), { signal });
-            if (response.ok) { store[frame] = await response.blob(); schedule(); }
+            if (!response.ok) continue;
+            store[frame] = await response.blob();
+            if (signal.aborted) return;
+            if (frame % 2 === 0 || frame === LAST) { smallQueue.push(frame); decodeSmall(); }
+            schedule();
           } catch { /* A missing frame falls back to its nearest neighbour. */ }
         }
       }));
@@ -276,6 +292,9 @@ export default function RobotStage() {
       decoded.forEach(bitmap => bitmap.close());
       decoded.clear();
       decoding.clear();
+      small.forEach(bitmap => bitmap.close());
+      small.clear();
+      smallQueue = [];
       paintedPair = "";
       stage!.classList.remove("is-live");
       void load();
@@ -299,6 +318,7 @@ export default function RobotStage() {
       window.removeEventListener("resize", measure);
       darkQuery.removeEventListener("change", reload);
       decoded.forEach(bitmap => bitmap.close());
+      small.forEach(bitmap => bitmap.close());
     };
   }, []);
 
