@@ -5,7 +5,9 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.widget.Toast
 import java.util.concurrent.Executors
@@ -30,20 +32,38 @@ class UnproductiveAccessibilityService : AccessibilityService() {
     private var lastGuardKickMs = 0L
     private val guardKickCooldownMs = 1_500L
 
-    /** While a target stays open (e.g. a long video), re-check the limit periodically. */
+    /**
+     * Looks at the screen itself, for as long as the service lives: a fullscreen video sends
+     * no events, and neither does an app that was already open when the service (re)connected.
+     * Handler time stands still while the phone sleeps, so this does not wake it.
+     */
     private val watchIntervalMs = 45_000L
-    private var watching = false
     private val watchTick = object : Runnable {
         override fun run() {
-            if (isOnTargetNow()) {
-                // A fullscreen video sends no events; keep its stretch in the use log open.
-                TargetUseLog.note(this@UnproductiveAccessibilityService, true)
-                requestLimitCheck(lastTarget)
-                mainHandler.postDelayed(this, watchIntervalMs)
-            } else {
-                watching = false
+            try {
+                checkScreen()
+            } catch (e: Exception) {
+                Log.w("UnproductiveService", "screen check failed", e)
             }
+            mainHandler.postDelayed(this, watchIntervalMs)
         }
+    }
+
+    private fun checkScreen() {
+        if (!WidgetPrefs.isConfigured(this) || !isScreenOn()) return
+        val live = currentTarget()
+        if (live == Target.App || live == Target.Browser) {
+            lastTarget = live
+            lastTargetAt = System.currentTimeMillis()
+        } else if (
+            live != Target.Unknown || lastTarget == Target.None ||
+            System.currentTimeMillis() - lastTargetAt >= 60_000L
+        ) {
+            return
+        }
+        TargetUseLog.note(this, true)
+        if (lastTarget == Target.Browser) confirmBrowserSite()
+        requestLimitCheck(lastTarget)
     }
 
     private enum class Target { None, App, Browser, Unknown }
@@ -68,10 +88,16 @@ class UnproductiveAccessibilityService : AccessibilityService() {
             AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
         info.notificationTimeout = 100
         serviceInfo = info
+        // The site seen before a restart may be long gone; wait until it is seen again.
+        BrowserSiteLog.record(this, System.currentTimeMillis(), BrowserSites.NONE)
+        BlockerHealth.onConnected(this)
+        mainHandler.removeCallbacks(watchTick)
+        mainHandler.postDelayed(watchTick, 1_000L)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        BlockerHealth.onEvent()
         val type = event.eventType
         if (
             type != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
@@ -97,6 +123,8 @@ class UnproductiveAccessibilityService : AccessibilityService() {
             return
         }
         if (!WidgetPrefs.isConfigured(this)) return
+        // Apps can still send events with the screen off; nobody is watching then.
+        if (!isScreenOn()) return
 
         val onTarget = when {
             PhoneClassifier.isUnproductiveApp(this, pkg) -> true
@@ -107,7 +135,7 @@ class UnproductiveAccessibilityService : AccessibilityService() {
                     lastBrowserProbeMs = now
                     probeBrowser(pkg, event)
                 }
-                BrowserSiteLog.currentSite(this) != BrowserSites.NONE
+                confirmBrowserSite()
             }
             else -> false
         }
@@ -120,10 +148,6 @@ class UnproductiveAccessibilityService : AccessibilityService() {
         lastTargetAt = System.currentTimeMillis()
 
         requestLimitCheck(lastTarget)
-        if (!watching) {
-            watching = true
-            mainHandler.postDelayed(watchTick, watchIntervalMs)
-        }
     }
 
     /**
@@ -175,6 +199,17 @@ class UnproductiveAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** The address bar is hidden while scrolling: the last site seen still counts as open. */
+    private fun confirmBrowserSite(): Boolean {
+        val site = BrowserSiteLog.currentSite(this)
+        if (site == BrowserSites.NONE) return false
+        BrowserSiteLog.record(this, System.currentTimeMillis(), site)
+        return true
+    }
+
+    private fun isScreenOn(): Boolean =
+        (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
+
     private fun isOverlayPackage(pkg: String): Boolean {
         if (pkg == "com.android.systemui") return true
         val ime = try {
@@ -206,13 +241,6 @@ class UnproductiveAccessibilityService : AccessibilityService() {
         if (!BrowserSites.isBrowser(pkg)) return Target.None
         val site = probeBrowser(pkg, null) ?: BrowserSiteLog.currentSite(this)
         return if (site != BrowserSites.NONE) Target.Browser else Target.None
-    }
-
-    private fun isOnTargetNow(): Boolean = when (currentTarget()) {
-        Target.App, Target.Browser -> true
-        Target.Unknown ->
-            lastTarget != Target.None && System.currentTimeMillis() - lastTargetAt < 60_000L
-        Target.None -> false
     }
 
     private fun requestLimitCheck(target: Target) {
@@ -294,7 +322,14 @@ class UnproductiveAccessibilityService : AccessibilityService() {
         // no-op
     }
 
+    override fun onUnbind(intent: Intent?): Boolean {
+        BlockerHealth.onDisconnected()
+        mainHandler.removeCallbacks(watchTick)
+        return super.onUnbind(intent)
+    }
+
     override fun onDestroy() {
+        BlockerHealth.onDisconnected()
         mainHandler.removeCallbacks(watchTick)
         BlockOverlay.hide()
         worker.shutdownNow()

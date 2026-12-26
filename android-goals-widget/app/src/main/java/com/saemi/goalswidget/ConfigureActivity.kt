@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -183,9 +182,18 @@ class ConfigureActivity : Activity() {
     }
 
     private fun updateStatus() {
-        val blockerOn = isBlockerEnabled()
+        val status = BlockerHealth.status(this)
+        val blockerOn = status == BlockerHealth.Status.Ok
         findViewById<TextView>(R.id.blocker_status).apply {
-            setText(if (blockerOn) R.string.blocker_status_on else R.string.blocker_status_off)
+            val line = getString(
+                when (status) {
+                    BlockerHealth.Status.Ok -> R.string.blocker_status_on
+                    BlockerHealth.Status.Off -> R.string.blocker_status_off
+                    BlockerHealth.Status.NotRunning -> R.string.blocker_status_dead
+                },
+            )
+            val down = BlockerHealth.lastDown(this@ConfigureActivity)
+            text = if (down == null) line else "$line\n${getString(R.string.blocker_last_down, down)}"
             setTextColor(if (blockerOn) 0xFF86EFAC.toInt() else 0xFFFCA5A5.toInt())
         }
         findViewById<Button>(R.id.btn_notifications).setText(
@@ -246,17 +254,6 @@ class ConfigureActivity : Activity() {
     private fun formatMmSs(ms: Long): String {
         val totalSec = (ms + 999) / 1000
         return "%d:%02d".format(totalSec / 60, totalSec % 60)
-    }
-
-    private fun isBlockerEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        val me = ComponentName(this, UnproductiveAccessibilityService::class.java)
-        return enabled.split(':').any {
-            ComponentName.unflattenFromString(it) == me
-        }
     }
 
     @Deprecated("Deprecated in Java")

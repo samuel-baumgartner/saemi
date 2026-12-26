@@ -31,6 +31,12 @@
     <string name="blocker_hold_done_detail">Extra time taken today: %1$d min</string>
     <string name="blocker_hold_failed">Could not unlock: %1$s</string>
 
+    <string name="blocker_status_dead">Blocker is switched on, but Android stopped it: nothing is blocked. Switch Saemi Goals off and on again in Accessibility settings.</string>
+    <string name="blocker_last_down">Last found stopped: %1$s</string>
+    <string name="blocker_health_channel">Blocker stopped</string>
+    <string name="blocker_health_title">YouTube / Instagram blocker is not running</string>
+    <string name="blocker_health_off">It is switched off. Tap and turn on Saemi Goals.</string>
+    <string name="blocker_health_dead">Android stopped it, so nothing is blocked. If this stays, tap and switch Saemi Goals off and on again.</string>
     <string name="protection_title">Protection</string>
     <string name="protection_hint">Stops you from switching the blocker off on impulse: Settings, uninstall and permission screens that show Saemi Goals are closed right away, and the server URL, token and package fields are locked. To turn it off, request an unlock and wait.</string>
     <string name="protection_status_off">Protection is OFF: the blocker can be switched off in Settings anytime</string>

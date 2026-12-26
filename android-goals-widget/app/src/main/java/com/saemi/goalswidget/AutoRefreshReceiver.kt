@@ -17,6 +17,16 @@ class AutoRefreshReceiver : BroadcastReceiver() {
             GoalsWidgetProvider.refreshData(context, mgr, goalIds)
         }
         UniWidgetProvider.refresh(context, force = false)
+
+        val pending = goAsync()
+        Thread {
+            try {
+                BlockerHealth.check(context)
+            } catch (_: Exception) {
+            } finally {
+                pending.finish()
+            }
+        }.start()
     }
 
     companion object {

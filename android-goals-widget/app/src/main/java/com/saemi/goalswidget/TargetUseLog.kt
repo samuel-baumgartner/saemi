@@ -1,7 +1,6 @@
 package com.saemi.goalswidget
 
 import android.content.Context
-import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -15,31 +14,33 @@ import java.util.TimeZone
  */
 object TargetUseLog {
     private const val PREFS = "saemi_target_use"
-    private const val KEY = "segments"
+    /** New key: old entries could span hours in which nothing was watched. */
+    private const val KEY = "seen_v2"
     private const val KEEP_MS = 36 * 60 * 60 * 1000L
+    private const val PERSIST_EVERY_MS = 10_000L
+
+    private const val ON = "on"
+    private const val OFF = "off"
 
     private data class Seg(val startMs: Long, val endMs: Long)
 
     private val lock = Any()
-    private var cache: MutableList<Seg>? = null
+    private var cache: SeenIntervals? = null
+    private var lastPersistMs = 0L
     private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
         timeZone = TimeZone.getDefault()
     }
 
+    /** Call on every sighting, not only on changes: only confirmed time counts. */
     fun note(context: Context, onTarget: Boolean, now: Long = System.currentTimeMillis()) {
         synchronized(lock) {
-            val segs = load(context)
-            val open = segs.lastOrNull()?.takeIf { it.endMs == 0L }
-            if (onTarget) {
-                if (open == null) segs.add(Seg(now, 0L))
-            } else if (open != null) {
-                segs[segs.lastIndex] = open.copy(endMs = now)
-            } else {
-                return
-            }
-            val cutoff = now - KEEP_MS
-            while (segs.size > 1 && segs[0].endMs != 0L && segs[0].endMs < cutoff) segs.removeAt(0)
-            persist(context, segs)
+            val log = load(context)
+            val changed = log.seen(now, if (onTarget) ON else OFF)
+            // While on a target, save often so a killed process loses only seconds.
+            if (!changed && (!onTarget || now - lastPersistMs in 0 until PERSIST_EVERY_MS)) return
+            lastPersistMs = now
+            log.dropBefore(now - KEEP_MS)
+            persist(context, log)
         }
     }
 
@@ -47,9 +48,8 @@ object TargetUseLog {
         val start = startOfTodayMs(now)
         var ms = 0L
         for (seg in snapshot(context)) {
-            val end = if (seg.endMs == 0L) now else seg.endMs
             val a = maxOf(seg.startMs, start)
-            val b = minOf(end, now)
+            val b = minOf(seg.endMs, now)
             if (b > a) ms += b - a
         }
         return (ms / 60_000L).toInt()
@@ -66,9 +66,8 @@ object TargetUseLog {
         val blocks = existing.filter { it.activity == label }.map { it.startMs to it.endMs }
         val out = ArrayList<PhoneSession>()
         for (seg in snapshot(context)) {
-            val end = if (seg.endMs == 0L) now else seg.endMs
             val a = maxOf(seg.startMs, start)
-            val b = minOf(end, now)
+            val b = minOf(seg.endMs, now)
             if (b <= a) continue
             for ((s, e) in subtract(a, b, blocks)) {
                 if (e - s < 15_000L) continue
@@ -100,37 +99,15 @@ object TargetUseLog {
         return out
     }
 
-    private fun snapshot(context: Context): List<Seg> = synchronized(lock) { ArrayList(load(context)) }
-
-    private fun load(context: Context): MutableList<Seg> {
-        cache?.let { return it }
-        val raw = context.applicationContext
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY, null)
-        val out = ArrayList<Seg>()
-        if (raw != null) {
-            try {
-                val arr = JSONArray(raw)
-                for (i in 0 until arr.length()) {
-                    val o = arr.getJSONArray(i)
-                    out.add(Seg(o.getLong(0), o.getLong(1)))
-                }
-            } catch (_: Exception) {
-            }
-        }
-        cache = out
-        return out
+    private fun snapshot(context: Context): List<Seg> = synchronized(lock) {
+        load(context).items.filter { it.tag == ON }.map { Seg(it.startMs, it.lastSeenMs) }
     }
 
-    private fun persist(context: Context, segs: List<Seg>) {
-        val arr = JSONArray()
-        for (s in segs) arr.put(JSONArray().put(s.startMs).put(s.endMs))
-        context.applicationContext
-            .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY, arr.toString())
-            .apply()
-    }
+    private fun load(context: Context): SeenIntervals =
+        cache ?: SeenIntervals(SeenIntervalsStore.read(context, PREFS, KEY)).also { cache = it }
+
+    private fun persist(context: Context, log: SeenIntervals) =
+        SeenIntervalsStore.write(context, PREFS, KEY, log.items)
 
     private fun startOfTodayMs(now: Long): Long {
         val cal = Calendar.getInstance()

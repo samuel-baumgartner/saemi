@@ -201,6 +201,23 @@ object PhoneUsageTracker {
         return usm.queryEvents(start, end)
     }
 
+    /** When an app other than this one was last opened since [sinceMs], or null. */
+    fun lastOtherAppOpenedMs(context: Context, sinceMs: Long): Long? {
+        if (!UsageAccess.hasUsageAccess(context)) return null
+        val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val now = System.currentTimeMillis()
+        val events = readEvents(usm, maxOf(sinceMs, now - 60 * 60_000L), now) ?: return null
+        val e = UsageEvents.Event()
+        var last: Long? = null
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            if (e.eventType == UsageEvents.Event.ACTIVITY_RESUMED && e.packageName != context.packageName) {
+                last = e.timeStamp
+            }
+        }
+        return last
+    }
+
     /** Phone-only YouTube + Instagram minutes today (offline fallback for the blocker). */
     fun unproductiveMinutesToday(context: Context): Int {
         val label = PhoneCategory.Unproductive.activityLabel

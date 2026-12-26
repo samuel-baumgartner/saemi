@@ -81,6 +81,11 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <receiver
+            android:name=".RebindPokeReceiver"
+            android:enabled="false"
+            android:exported="false" />
+
+        <receiver
             android:name=".AutoRefreshReceiver"
             android:exported="false">
             <intent-filter>
