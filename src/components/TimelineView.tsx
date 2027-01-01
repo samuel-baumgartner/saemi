@@ -32,6 +32,9 @@ import {
   copyTextToClipboard,
 } from '@/lib/timelineChatExport'
 
+const SHORT_SESSION_MS = 5 * 60 * 1000
+const SHORT_PHONE_SESSION_MS = 10 * 60 * 1000
+
 interface TimelineViewProps {
   sessions: TimeSession[]
   onUpdate: (id: string, updates: Partial<TimeSession>) => void | Promise<void>
@@ -56,11 +59,12 @@ export function TimelineView({
     null
   )
   const [graphEditSession, setGraphEditSession] = useState<TimeSession | null>(null)
-  const SHORT_SESSION_MS = 5 * 60 * 1000
 
-  /** Drop very short wall-time-only crumbs. */
-  const hideAsShortSession = (durationMs: number) =>
-    durationMs > 0 && durationMs < SHORT_SESSION_MS
+  /** Drop very short wall-time-only crumbs (phone pickups need to be longer to show). */
+  const hideAsShortSession = (session: TimeSession, durationMs: number) =>
+    durationMs > 0 &&
+    durationMs <
+      (session.source === 'phone' ? SHORT_PHONE_SESSION_MS : SHORT_SESSION_MS)
 
   useEffect(() => {
     const check = () => setIsSmallScreen(window.innerWidth < 768)
@@ -95,13 +99,13 @@ export function TimelineView({
     if (!session.endTime && session.id === activeSessionId) return true
     if (!session.endTime) return false
     const ms = effectiveSessionDurationMs(session, activeSessionId)
-    return !hideAsShortSession(ms)
+    return !hideAsShortSession(session, ms)
   })
 
   const shortHiddenCount = daySessionsAll.reduce((acc, session) => {
     if (!session.endTime) return acc
     const ms = effectiveSessionDurationMs(session, activeSessionId)
-    return hideAsShortSession(ms) ? acc + 1 : acc
+    return hideAsShortSession(session, ms) ? acc + 1 : acc
   }, 0)
 
   const navigateDay = (direction: 'prev' | 'next') => {
@@ -149,9 +153,10 @@ export function TimelineView({
   }
 
   const getWorkTime = () => {
-    // Exclude Google Fit health data (sleep and exercise)
+    // Exclude phone use and Google Fit health data (sleep and exercise)
     return daySessionsAll
       .filter((session) => {
+        if (session.source === 'phone') return false
         // Exclude sleep sessions
         if (session.source === 'google-fit' && session.healthData?.type === 'sleep') {
           return false
@@ -208,19 +213,34 @@ export function TimelineView({
     )
   }
 
+  // min-h-screen: a day with few sessions must not shrink the page and make it jump.
   return (
-    <div className="space-y-6">
-      {/* Date Navigation */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => navigateDay('prev')}
-            className="p-2 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors"
-          >
-            <ChevronLeft size={24} />
-          </button>
+    <div className="space-y-6 min-h-screen">
+      {/* Date Navigation: arrows come first and are top-aligned, so the date and
+          session count next to them can change size without moving them. */}
+      <div className="flex items-start justify-between flex-wrap gap-4">
+        <div className="flex items-start gap-4 min-w-0">
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label="Previous day"
+              onClick={() => navigateDay('prev')}
+              className="p-2 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors"
+            >
+              <ChevronLeft size={24} />
+            </button>
+            <button
+              type="button"
+              aria-label="Next day"
+              onClick={() => navigateDay('next')}
+              disabled={isToday}
+              className="p-2 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              <ChevronRight size={24} />
+            </button>
+          </div>
 
-          <div className="text-center">
+          <div className="min-w-0">
             <h2 className="text-2xl font-bold text-white">
               {formatDate(selectedDate)}
             </h2>
@@ -229,7 +249,7 @@ export function TimelineView({
               {shortHiddenCount > 0 ? (
                 <span className="text-white/40">
                   {' '}
-                  (+{shortHiddenCount} under 5m hidden)
+                  (+{shortHiddenCount} short hidden)
                 </span>
               ) : null}{' '}
               •{' '}
@@ -239,14 +259,6 @@ export function TimelineView({
               {formatTotalTime(getWorkTime())} work
             </p>
           </div>
-
-          <button
-            onClick={() => navigateDay('next')}
-            disabled={isToday}
-            className="p-2 rounded-lg hover:bg-white/10 text-white/60 hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            <ChevronRight size={24} />
-          </button>
         </div>
 
         <div className="flex items-center gap-3 flex-wrap">
