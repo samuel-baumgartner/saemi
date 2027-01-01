@@ -37,24 +37,56 @@ function sessionFromApiRow(session: TimeSessionApiRow): TimeSession {
   } as TimeSession
 }
 
+/**
+ * The timer started on this page. TimeChecker / phone rows can also lack an end time
+ * (the window in use right now), but those are not something the user started here.
+ */
+function isRunningTimer(s: TimeSession): boolean {
+  return (
+    !s.endTime &&
+    s.source !== 'timechecker' &&
+    s.source !== 'phone' &&
+    s.source !== 'google-fit'
+  )
+}
+
+const MAX_LOAD_ATTEMPTS = 3
+
 export function useTimeTracker() {
   const [sessions, setSessions] = useState<TimeSession[]>([])
   const [activeSession, setActiveSession] = useState<TimeSession | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
+  /** Bumped when a change is sent and again when it is answered. */
+  const changeCount = useRef(0)
+
+  const sendChange = async (url: string, init: RequestInit) => {
+    changeCount.current++
+    try {
+      return await fetch(url, init)
+    } finally {
+      changeCount.current++
+    }
+  }
+
   const loadSessions = useCallback(async () => {
     try {
-      const response = await fetch('/api/sessions', { cache: 'no-store' })
-      if (!response.ok) throw new Error('Failed to fetch sessions')
+      for (let attempt = 0; attempt < MAX_LOAD_ATTEMPTS; attempt++) {
+        const changesBefore = changeCount.current
+        const response = await fetch('/api/sessions', { cache: 'no-store' })
+        if (!response.ok) throw new Error('Failed to fetch sessions')
 
-      const data = (await response.json()) as TimeSessionApiRow[]
+        const data = (await response.json()) as TimeSessionApiRow[]
 
-      const sessionsWithDates = data.map(sessionFromApiRow)
+        // Something was started, stopped or edited while this was loading, so the answer
+        // may predate it (a stopped timer would come back). Ask again.
+        if (changesBefore !== changeCount.current) continue
 
-      setSessions(sessionsWithDates)
-
-      const active = sessionsWithDates.find((s) => !s.endTime)
-      setActiveSession(active ?? null)
+        const sessionsWithDates = data.map(sessionFromApiRow)
+        setSessions(sessionsWithDates)
+        setActiveSession(sessionsWithDates.find(isRunningTimer) ?? null)
+        return
+      }
     } catch (error) {
       console.error('Failed to load sessions:', error)
     } finally {
@@ -105,7 +137,7 @@ export function useTimeTracker() {
     }
 
     try {
-      const response = await fetch('/api/sessions', {
+      const response = await sendChange('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newSession),
@@ -131,7 +163,7 @@ export function useTimeTracker() {
     const now = new Date()
 
     try {
-      const response = await fetch(`/api/sessions/${activeSession.id}`, {
+      const response = await sendChange(`/api/sessions/${activeSession.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ endTime: now }),
@@ -170,7 +202,7 @@ export function useTimeTracker() {
     }
 
     try {
-      const response = await fetch('/api/sessions', {
+      const response = await sendChange('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newSession),
@@ -197,7 +229,7 @@ export function useTimeTracker() {
         sample: healthSessions.slice(0, 2)
       })
       
-      const response = await fetch('/api/sessions/sync', {
+      const response = await sendChange('/api/sessions/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessions: healthSessions }),
@@ -220,7 +252,7 @@ export function useTimeTracker() {
 
   const updateSession = async (id: string, updates: Partial<TimeSession>) => {
     try {
-      const response = await fetch(`/api/sessions/${id}`, {
+      const response = await sendChange(`/api/sessions/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updates),
@@ -246,7 +278,7 @@ export function useTimeTracker() {
 
   const deleteSession = async (id: string) => {
     try {
-      const response = await fetch(`/api/sessions/${id}`, {
+      const response = await sendChange(`/api/sessions/${id}`, {
         method: 'DELETE',
       })
 
