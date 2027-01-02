@@ -52,6 +52,9 @@ function isRunningTimer(s: TimeSession): boolean {
 
 const MAX_LOAD_ATTEMPTS = 3
 
+/** Continuing this soon after stopping reopens the session instead of adding a new one. */
+const REOPEN_WITHIN_MS = 60 * 1000
+
 export function useTimeTracker() {
   const [sessions, setSessions] = useState<TimeSession[]>([])
   const [activeSession, setActiveSession] = useState<TimeSession | null>(null)
@@ -182,6 +185,34 @@ export function useTimeTracker() {
       setActiveSession(null)
     } catch (error) {
       console.error('Failed to stop session:', error)
+      throw error
+    }
+  }
+
+  /** Carry on with a stopped session. */
+  const continueSession = async (session: TimeSession) => {
+    if (activeSession) return
+    const stoppedForMs = session.endTime
+      ? Date.now() - session.endTime.getTime()
+      : Infinity
+    if (stoppedForMs > REOPEN_WITHIN_MS) {
+      await startSession(session.activity, session.description ?? undefined)
+      return
+    }
+
+    try {
+      const response = await sendChange(`/api/sessions/${session.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endTime: null }),
+      })
+      if (!response.ok) throw new Error('Failed to continue session')
+
+      const reopened = sessionFromApiRow(await response.json())
+      setSessions((prev) => prev.map((s) => (s.id === reopened.id ? reopened : s)))
+      setActiveSession(reopened)
+    } catch (error) {
+      console.error('Failed to continue session:', error)
       throw error
     }
   }
@@ -322,6 +353,7 @@ export function useTimeTracker() {
     loadSessions,
     startSession,
     stopSession,
+    continueSession,
     addManualSession,
     syncHealthSessions,
     updateSession,

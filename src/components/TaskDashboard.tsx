@@ -102,6 +102,7 @@ export function TaskDashboard({ userId, canRecoverTimeline = false }: TaskDashbo
     loadSessions,
     startSession,
     stopSession,
+    continueSession,
     addManualSession,
     syncHealthSessions,
     updateSession,
@@ -141,9 +142,11 @@ export function TaskDashboard({ userId, canRecoverTimeline = false }: TaskDashbo
 
       {/* Active Session Tracker */}
       <ActiveSessionTracker
+        sessions={sessions}
         activeSession={activeSession}
         onStart={startSession}
         onStop={stopSession}
+        onContinue={continueSession}
         subjectSuggestions={subjectSuggestions}
       />
 

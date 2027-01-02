@@ -1,9 +1,11 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import { TimeSession } from '@/types/task'
 import { SessionCard } from './SessionCard'
 import { TimelineGraph } from './TimelineGraph'
+import { StudyBlockCard } from './StudyBlockCard'
+import { buildStudyBlocks, formatShortDuration } from '@/lib/studyBlocks'
 import { ManualSessionForm } from './ManualSessionForm'
 import {
   ChevronLeft,
@@ -73,6 +75,14 @@ export function TimelineView({
     return () => window.removeEventListener('resize', check)
   }, [])
 
+  // Let a running session grow on the page.
+  const [, setTick] = useState(0)
+  useEffect(() => {
+    if (!activeSessionId) return
+    const interval = setInterval(() => setTick((t) => t + 1), 30_000)
+    return () => clearInterval(interval)
+  }, [activeSessionId])
+
   const subjectSuggestions = useSubjectSuggestions(sessions)
   const activitySuggestions = Array.from(
     new Set([
@@ -95,18 +105,46 @@ export function TimelineView({
     .filter((s) => s.date === selectedDate)
     .sort((a, b) => a.startTime.getTime() - b.startTime.getTime())
 
+  const studyBlocks = buildStudyBlocks(
+    daySessionsAll.filter((s) => s.endTime || s.id === activeSessionId)
+  )
+  const blockBySessionId = new Map(
+    studyBlocks.flatMap((b) => b.segments.map((s) => [s.id, b] as const))
+  )
+  /** A short part of a longer, continued session is judged by the whole session. */
+  const visibleDurationMs = (session: TimeSession) =>
+    blockBySessionId.get(session.id)?.workedMs ??
+    effectiveSessionDurationMs(session, activeSessionId)
+
   const daySessions = daySessionsAll.filter((session) => {
     if (!session.endTime && session.id === activeSessionId) return true
     if (!session.endTime) return false
-    const ms = effectiveSessionDurationMs(session, activeSessionId)
+    const ms = visibleDurationMs(session)
     return !hideAsShortSession(session, ms)
   })
 
   const shortHiddenCount = daySessionsAll.reduce((acc, session) => {
     if (!session.endTime) return acc
-    const ms = effectiveSessionDurationMs(session, activeSessionId)
+    const ms = visibleDurationMs(session)
     return hideAsShortSession(session, ms) ? acc + 1 : acc
   }, 0)
+
+  /** A session that was stopped and continued counts once. */
+  const sessionCount = daySessions.filter((s) => {
+    const block = blockBySessionId.get(s.id)
+    return !block || block.segments[0].id === s.id
+  }).length
+
+  const renderSessionCard = (session: TimeSession) => (
+    <SessionCard
+      key={session.id}
+      session={session}
+      onUpdate={onUpdate}
+      onDelete={onDelete}
+      isActive={session.id === activeSessionId}
+      activitySuggestions={activitySuggestions}
+    />
+  )
 
   const navigateDay = (direction: 'prev' | 'next') => {
     const current = new Date(selectedDate + 'T00:00:00')
@@ -245,7 +283,7 @@ export function TimelineView({
               {formatDate(selectedDate)}
             </h2>
             <p className="text-white/60 text-sm mt-1">
-              {daySessions.length} session{daySessions.length !== 1 ? 's' : ''}
+              {sessionCount} session{sessionCount !== 1 ? 's' : ''}
               {shortHiddenCount > 0 ? (
                 <span className="text-white/40">
                   {' '}
@@ -386,16 +424,31 @@ export function TimelineView({
         />
       ) : (
         <div className="space-y-3">
-          {daySessions.map((session) => (
-            <SessionCard
-              key={session.id}
-              session={session}
-              onUpdate={onUpdate}
-              onDelete={onDelete}
-              isActive={session.id === activeSessionId}
-              activitySuggestions={activitySuggestions}
-            />
-          ))}
+          {daySessions.map((session) => {
+            const block = blockBySessionId.get(session.id)
+            if (!block) return renderSessionCard(session)
+            if (block.segments[0].id !== session.id) return null
+            return (
+              <Fragment key={block.key}>
+                {block.linkedBreakStart ? (
+                  <div className="ml-6 flex items-center gap-3 border-l-2 border-dashed border-white/25 py-1 pl-4 text-xs text-white/45">
+                    {block.activity} continued after a{' '}
+                    {formatShortDuration(
+                      block.start.getTime() - block.linkedBreakStart.getTime()
+                    )}{' '}
+                    break
+                  </div>
+                ) : null}
+                {block.segments.length > 1 ? (
+                  <StudyBlockCard block={block}>
+                    {block.segments.map(renderSessionCard)}
+                  </StudyBlockCard>
+                ) : (
+                  renderSessionCard(session)
+                )}
+              </Fragment>
+            )
+          })}
         </div>
       )}
 

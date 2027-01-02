@@ -9,6 +9,12 @@ import {
   mergeComputerUseBlocks,
 } from '@/lib/focusInfo'
 
+import {
+  BREAK_STRIPES,
+  buildStudyBlocks,
+  formatShortDuration,
+} from '@/lib/studyBlocks'
+
 interface TimelineGraphProps {
   sessions: TimeSession[]
   onSessionClick?: (session: TimeSession) => void
@@ -18,6 +24,11 @@ type FocusSource = 'timechecker' | 'phone'
 type FocusBlock = { source: FocusSource; start: Date; end: Date }
 
 const DAY_MS = 24 * 60 * 60 * 1000
+// An hour is roughly 30px tall, so short blocks get a smaller, single-line label.
+const LABEL_MIN_MS = 25 * 60 * 1000
+const TWO_LINE_LABEL_MIN_MS = 80 * 60 * 1000
+const labelSizeClass = (ms: number) =>
+  ms < 45 * 60 * 1000 ? 'text-xs leading-none' : 'text-sm leading-tight'
 const MIN_BAR_HEIGHT_PCT = (20 * 1000 / DAY_MS) * 100 // ~20s of the day column
 
 function msIntoLocalDay(d: Date): number {
@@ -124,6 +135,13 @@ export function TimelineGraph({ sessions, onSessionClick }: TimelineGraphProps) 
   const phoneSessions = sessions.filter((s) => s.source === 'phone')
   const otherSessions = sessions.filter(
     (s) => s.source !== 'timechecker' && s.source !== 'phone'
+  )
+
+  const studyBlocks = buildStudyBlocks(otherSessions)
+  const continuedBlocks = studyBlocks.filter((b) => b.segments.length > 1)
+  const linkedBlocks = studyBlocks.filter((b) => b.linkedBreakStart)
+  const continuedIds = new Set(
+    continuedBlocks.flatMap((b) => b.segments.map((s) => s.id))
   )
 
   const computerBlocks = mergeComputerUseBlocks(
@@ -285,12 +303,115 @@ export function TimelineGraph({ sessions, onSessionClick }: TimelineGraphProps) 
             )
           })}
 
-          {otherSessions.map((session) => {
+          {/* Same activity picked up again after a medium break: dashed link */}
+          {linkedBlocks.map((block) => {
+            const from = block.linkedBreakStart!
+            const gapMs = block.start.getTime() - from.getTime()
+            return (
+              <div
+                key={`link-${block.key}`}
+                className="pointer-events-none absolute left-3 z-[7] flex items-center border-l-2 border-dashed border-white/40 pl-2"
+                style={getRangePosition(from, block.start)}
+              >
+                {gapMs >= 40 * 60 * 1000 ? (
+                  <span className="rounded bg-black/60 px-1.5 text-[11px] leading-4 text-white/60">
+                    {formatShortDuration(gapMs)} break
+                  </span>
+                ) : null}
+              </div>
+            )
+          })}
+
+          {/* Stopped and continued after a short break: one block, breaks striped */}
+          {continuedBlocks.map((block) => {
+            const color = block.isRunning
+              ? 'bg-green-500/70 hover:bg-green-500/90 border-green-400'
+              : getColorForActivity(block.activity)
+            const fill = color.split(' ').filter((c) => !c.startsWith('border-')).join(' ')
+            const border = color.split(' ').find((c) => c.startsWith('border-'))
+            const spanMs = Math.max(1, block.end.getTime() - block.start.getTime())
+            const isHovered = hoveredSession === block.key
+            const within = (from: Date, to: Date) => ({
+              top: `${((from.getTime() - block.start.getTime()) / spanMs) * 100}%`,
+              height: `${((to.getTime() - from.getTime()) / spanMs) * 100}%`,
+            })
+            // The label sits in the longest part, so no break runs through it.
+            const longest = block.segments
+              .map((s) => ({ from: s.startTime, to: s.endTime ?? block.end }))
+              .reduce((a, b) =>
+                b.to.getTime() - b.from.getTime() > a.to.getTime() - a.from.getTime() ? b : a
+              )
+            const longestMs = longest.to.getTime() - longest.from.getTime()
+            return (
+              <div
+                key={`block-${block.key}`}
+                className={`absolute left-0 right-0 z-[8] mx-1 overflow-hidden rounded border-l-4 bg-zinc-900/80 transition-shadow ${border} ${
+                  isHovered ? 'z-[9] ring-2 ring-inset ring-white/35' : ''
+                }`}
+                style={getRangePosition(block.start, block.end)}
+                onMouseEnter={() => setHoveredSession(block.key)}
+                onMouseLeave={() => setHoveredSession(null)}
+              >
+                {block.segments.slice(1).map((session, i) => {
+                  const breakStart = block.segments[i].endTime ?? session.startTime
+                  return (
+                    <div
+                      key={`break-${session.id}`}
+                      className="absolute inset-x-0"
+                      style={{
+                        ...within(breakStart, session.startTime),
+                        backgroundImage: BREAK_STRIPES,
+                      }}
+                    />
+                  )
+                })}
+                {block.segments.map((session) => {
+                  const end = session.endTime ?? block.end
+                  return (
+                    <button
+                      key={session.id}
+                      type="button"
+                      aria-label={`${session.activity}, ${formatTime(session.startTime)} - ${formatTime(end)}`}
+                      className={`absolute inset-x-0 transition-colors ${fill} ${
+                        session.endTime ? '' : 'animate-pulse'
+                      }`}
+                      style={within(session.startTime, end)}
+                      onClick={() => onSessionClick?.(session)}
+                    />
+                  )
+                })}
+                {longestMs >= LABEL_MIN_MS ? (
+                  <div
+                    className="pointer-events-none absolute inset-x-0 flex flex-col justify-center overflow-hidden px-2"
+                    style={within(longest.from, longest.to)}
+                  >
+                    <div className={`truncate text-white ${labelSizeClass(longestMs)}`}>
+                      <span className="font-semibold">{block.activity}</span>
+                      <span className="ml-2 text-xs text-white/80">
+                        {formatShortDuration(block.workedMs)}
+                        {isHovered
+                          ? ` + ${formatShortDuration(spanMs - block.workedMs)} break`
+                          : ''}
+                      </span>
+                    </div>
+                    {longestMs >= TWO_LINE_LABEL_MIN_MS ? (
+                      <div className="truncate text-xs leading-tight text-white/80">
+                        {formatTime(block.start)} -{' '}
+                        {block.isRunning ? 'now' : formatTime(block.end)}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            )
+          })}
+
+          {otherSessions.filter((s) => !continuedIds.has(s.id)).map((session) => {
             const position = getSessionPosition(session)
             const isHovered = hoveredSession === session.id
             const isActive = !session.endTime
             const ms = (session.endTime ?? new Date()).getTime() - session.startTime.getTime()
-            const showSessionLabel = ms >= 25 * 60 * 1000
+            const showSessionLabel = ms >= LABEL_MIN_MS
 
             return (
               <div
@@ -310,20 +431,20 @@ export function TimelineGraph({ sessions, onSessionClick }: TimelineGraphProps) 
                 onClick={() => onSessionClick?.(session)}
               >
                 {showSessionLabel && (
-                  <div className="px-2 py-1 h-full flex flex-col justify-center overflow-hidden">
-                    <div className="font-semibold text-white text-sm truncate">
-                      {session.activity}
-                    </div>
-                    <div className="text-xs text-white/80">
-                      {formatTime(session.startTime)} -{' '}
-                      {session.endTime ? formatTime(session.endTime) : 'now'}
-                    </div>
-                    {isHovered && (
-                      <div className="text-xs text-white/60 mt-1">
+                  <div className="px-2 h-full flex flex-col justify-center overflow-hidden">
+                    <div className={`truncate text-white ${labelSizeClass(ms)}`}>
+                      <span className="font-semibold">{session.activity}</span>
+                      <span className="ml-2 text-xs text-white/80">
                         {getDuration(session)}
-                        {session.description && ` • ${session.description}`}
+                        {isHovered && session.description && ` • ${session.description}`}
+                      </span>
+                    </div>
+                    {ms >= TWO_LINE_LABEL_MIN_MS ? (
+                      <div className="truncate text-xs leading-tight text-white/80">
+                        {formatTime(session.startTime)} -{' '}
+                        {session.endTime ? formatTime(session.endTime) : 'now'}
                       </div>
-                    )}
+                    ) : null}
                   </div>
                 )}
               </div>
